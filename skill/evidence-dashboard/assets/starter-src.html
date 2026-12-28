@@ -1,0 +1,5153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corner Slice order ledger (synthetic example)</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="house-style.css">
+<link rel="stylesheet" href="flow.css">
+<style>
+/* ---------- page layout (house components live in house-style.css) ---------- */
+main { flex: 1; min-width: 0; padding-bottom: 3rem; }
+@media (width <= 640px) { .page { padding: 0 1rem; } .title { font-size: 2rem; } }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 0 1.5rem; }
+.t-85 { color: color-mix(in oklab, var(--foreground) 85%, var(--background)); }
+.sb-head { border-bottom: 1px solid color-mix(in oklab, var(--grid) 70%, transparent); padding: 1.25rem 1rem; }
+.sb-brand .ed-display { font-size: 1.6rem; line-height: 1; color: var(--primary); }
+.sb-brand .ed-display + .ed-display { margin-top: -.25rem; font-style: italic; color: var(--ink-soft); }
+.sb-collapse { margin-top: .5rem; display: inline-flex; padding: .35rem; border: 1px solid color-mix(in oklab, var(--grid) 70%, transparent); background: none; cursor: pointer; color: var(--ink-soft); }
+.ed-sidebar-collapsed .sb-collapse { margin-top: 0; }
+.sb-nav { flex: 1; overflow-y: auto; padding: 1rem .75rem; }
+.sb-section-label { padding: 0 .5rem .25rem; }
+.sb-section-label .rule { margin: .25rem .5rem .5rem; border-bottom: 1px solid color-mix(in oklab, var(--grid) 40%, transparent); }
+.sb-links { display: grid; gap: .25rem; }
+.sb-foot { border-top: 1px solid color-mix(in oklab, var(--grid) 70%, transparent); padding: 1rem; }
+.sb-foot p { margin: .5rem 0 0; font-size: 10px; }
+.title { margin: .5rem 0 0; font-size: 2.6rem; color: var(--primary); }
+.title em { color: var(--ink-soft); }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.lead { max-width: 48rem; margin: 0; font-size: 14px; line-height: 1.625; }
+
+/* system map */
+.map { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: stretch; }
+@media (width >= 1024px) { .map { grid-template-columns: 1fr auto 1.05fr auto 1.2fr; } .map-arrow { display: block !important; } }
+.map-arrow { display: none; align-self: center; color: var(--ink-faint); }
+.map-arrow .ed-icon { width: 24px; height: 24px; }
+.sys { border: 1px solid color-mix(in oklab, var(--grid) 70%, transparent); background: var(--surface); padding: .5rem .75rem; }
+.sys + .sys { margin-top: .5rem; }
+.sys b { display: block; font-size: 14px; color: var(--primary); }
+.sys .sub { font-size: 12px; color: var(--ink-soft); }
+.sys .api { margin-top: .25rem; font: 10px var(--font-mono); color: var(--ink-soft); }
+.block { display: flex; flex-direction: column; justify-content: center; padding: 1.5rem 1.25rem; }
+.block .ed-display { font-size: 1.875rem; }
+.block hr { border: 0; border-top: 1px solid color-mix(in oklab, var(--on-block) 30%, transparent); margin: .75rem 0; }
+.block ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; font-size: 14px; }
+.block li { display: flex; gap: .5rem; align-items: flex-start; }
+.block li .ed-icon { margin-top: 3px; }
+.block .foot { margin-top: 1rem; font: 10px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: color-mix(in oklab, var(--on-block) 85%, var(--block)); }
+.claim { display: block; width: 100%; text-align: left; padding: .5rem .75rem; cursor: pointer; border: 1px solid color-mix(in oklab, var(--grid) 70%, transparent); background: var(--surface); transition: background-color .16s; }
+.claim + .claim { margin-top: .5rem; }
+.claim:hover { background: color-mix(in oklab, var(--primary) 5%, var(--surface)); }
+.claim[aria-pressed="true"] { border-color: var(--primary); background: color-mix(in oklab, var(--primary) 10%, transparent); }
+.claim b { display: block; font-size: 14px; font-weight: 600; color: var(--node-policy-ink); }
+.claim span { font-size: 12px; color: var(--ink-soft); }
+.how { margin-top: 1rem; border-left: 2px solid var(--primary); background: color-mix(in oklab, var(--primary) 5%, transparent); padding: .75rem 1rem; }
+.how b { font-size: 14px; color: var(--primary); }
+.how p { margin: .25rem 0 0; font-size: 14px; line-height: 1.625; }
+.how .tables { margin-top: .5rem; display: flex; flex-wrap: wrap; gap: .375rem; align-items: center; }
+.goal { margin-top: .75rem; padding: .5rem 1rem; text-align: center; font-size: 14px; border: 1px solid color-mix(in oklab, var(--warning) 60%, transparent); background: color-mix(in oklab, var(--warning) 10%, transparent); }
+
+/* live table */
+.live-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .75rem; padding: 1rem 1.25rem; border-bottom: 1px solid color-mix(in oklab, var(--grid) 60%, transparent); background: var(--surface); }
+.live-head h2 { margin: 0; font-size: 1.5rem; color: var(--primary); }
+.live-head p { margin: .25rem 0 0; max-width: 42rem; font-size: 14px; }
+.controls { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.controls .ed-button-ghost { padding: .7rem .85rem; }
+.scrub { display: flex; align-items: center; gap: .5rem; font: 10px var(--font-mono); color: var(--ink-soft); }
+.scrub input { width: 120px; accent-color: var(--primary); }
+.legend { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .625rem 1.25rem; border-bottom: 1px solid color-mix(in oklab, var(--grid) 60%, transparent); }
+.wchip { display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .5rem; border: 1px solid var(--w); font: 10px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); white-space: nowrap; transition: transform .2s, background-color .2s; }
+.wchip.active { transform: scale(1.05); background: var(--surface); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+.sheet { overflow-x: auto; }
+.ledger { width: 100%; min-width: 1100px; border-collapse: collapse; text-align: left; }
+.ledger th { padding: .625rem .75rem; font: 500 9px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); }
+.ledger td { padding: .75rem; vertical-align: middle; border-top: 1px solid color-mix(in oklab, var(--grid) 40%, transparent); }
+.ledger tbody tr:hover { background: color-mix(in oklab, var(--primary) 5%, transparent); }
+.rec { font: 600 12px var(--font-mono); color: var(--primary); white-space: nowrap; }
+.sub10 { font: 10px var(--font-mono); color: var(--ink-soft); white-space: nowrap; }
+.status { display: inline-block; padding: .25rem .5rem; border: 1px solid var(--border-c, var(--grid)); background: color-mix(in oklab, var(--surface) 80%, transparent); font: 10.5px var(--font-mono); white-space: nowrap; }
+.bucket { display: inline-flex; align-items: center; gap: .375rem; font: 10px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+.m12 { font: 12px var(--font-mono); white-space: nowrap; }
+.rule { font: 10.5px var(--font-mono); color: var(--ink-soft); white-space: nowrap; }
+.flagchip { display: inline-flex; align-items: center; gap: .25rem; padding: .125rem .375rem; font: 9px var(--font-mono); text-transform: uppercase; border: 1px solid color-mix(in oklab, var(--primary) 30%, transparent); background: color-mix(in oklab, var(--primary) 5%, transparent); }
+.flagchip.conflict { border-color: var(--warning); background: color-mix(in oklab, var(--warning) 20%, transparent); color: var(--foreground); }
+.flagchip .ed-icon { width: 10px; height: 10px; }
+.writer { display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .5rem; border: 1px solid var(--w); color: var(--wi); font: 10px var(--font-mono); white-space: nowrap; }
+.what { max-width: 260px; font-size: 11px; line-height: 1.375; }
+.what .code { font: 9.5px var(--font-mono); color: var(--ink-soft); }
+.dash { color: var(--ink-faint); }
+.ledger tfoot td { background: var(--surface); border-top: 1px solid color-mix(in oklab, var(--grid) 60%, transparent); font: 11px var(--font-mono); }
+.ledger tfoot b { color: var(--primary); }
+.tally { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center; }
+.badge { padding: .125rem .5rem; border: 1px solid color-mix(in oklab, var(--primary) 40%, transparent); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--primary); }
+.badge.fail { border-color: var(--danger-ink); color: var(--danger-ink); }
+.badge.pending { color: var(--ink-soft); border-color: var(--grid); }
+.clock { margin-left: auto; color: var(--ink-soft); }
+.feed { padding: .75rem 1.25rem; border-top: 1px solid color-mix(in oklab, var(--grid) 60%, transparent); }
+.feed ol { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .25rem; }
+.feed li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font: 10.5px var(--font-mono); color: var(--ink-soft); }
+.feed li.newest { color: var(--foreground); }
+.feed .recid { color: var(--primary); }
+
+/* guarantees */
+.g { padding: 1.25rem; }
+.g h2 { margin: 0; font-size: 1.5rem; color: var(--primary); }
+.g .glead { margin: .25rem 0 0; max-width: 48rem; font-size: 14px; line-height: 1.625; }
+.g .gbody { margin-top: 1rem; }
+.cells { display: grid; gap: 1px; }
+@media (width >= 768px) { .cells.c5 { grid-template-columns: repeat(5, 1fr); } .cells.c4 { grid-template-columns: repeat(4, 1fr); } .cells.c2 { grid-template-columns: repeat(2, 1fr); } }
+@media (width >= 640px) { .cells.c3 { grid-template-columns: repeat(2, 1fr); } .cells.c6 { grid-template-columns: repeat(3, 1fr); } }
+@media (width >= 1024px) { .cells.c3 { grid-template-columns: repeat(3, 1fr); } .cells.c6 { grid-template-columns: repeat(6, 1fr); } }
+.cell { padding: .75rem; }
+.cell .n { font-size: 1.5rem; color: var(--primary); }
+.cell .big { font-size: 1.875rem; color: var(--primary); }
+.cell .t { margin-top: .25rem; font-size: 14px; font-weight: 600; }
+.cell .s { margin-top: .25rem; font: 10px var(--font-mono); color: var(--ink-soft); }
+.cell .d { margin-top: .25rem; font-size: 12px; }
+.cell .code { font: 600 12px var(--font-mono); color: var(--primary); }
+.cell.warn { background: color-mix(in oklab, var(--warning) 20%, var(--surface)); }
+.note { margin: .75rem 0 0; font-size: 12px; }
+.toggle { display: flex; gap: .5rem; margin-bottom: .75rem; flex-wrap: wrap; }
+.seg { padding: .375rem .75rem; border: 1px solid color-mix(in oklab, var(--grid) 70%, transparent); background: none; cursor: pointer; font: 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
+.seg:hover { background: color-mix(in oklab, var(--primary) 5%, transparent); }
+.seg[aria-pressed="true"] { border-color: var(--primary); background: var(--block); color: var(--on-block); }
+.flowline { margin: .75rem 0 0; font: 10px var(--font-mono); color: var(--ink-soft); }
+.walk { display: grid; gap: 1rem; }
+@media (width >= 1024px) { .walk { grid-template-columns: 1fr 320px; } }
+.walk .stitle { font-size: 16px; font-weight: 600; color: var(--primary); }
+.walk .sdesc { margin: .25rem 0 0; font-size: 14px; line-height: 1.625; }
+.state { border: 1px solid color-mix(in oklab, var(--grid) 70%, transparent); background: var(--surface); padding: .75rem; }
+.state .row { display: flex; justify-content: space-between; align-items: center; padding: .5rem 0; border-top: 1px solid color-mix(in oklab, var(--grid) 40%, transparent); }
+.state .row:first-of-type { border-top: 0; }
+.state .k { font: 11px var(--font-mono); color: var(--ink-soft); }
+.state .v { display: flex; gap: .375rem; align-items: center; font: 600 12px var(--font-mono); color: var(--primary); }
+.state .v .tag { border: 1px solid color-mix(in oklab, var(--primary) 30%, transparent); padding: 0 .25rem; font-size: 9px; text-transform: uppercase; }
+.alert { margin-top: .5rem; display: flex; gap: .5rem; align-items: flex-start; border-left: 2px solid var(--warning); background: color-mix(in oklab, var(--warning) 10%, transparent); padding: .375rem .5rem; font-size: 11px; }
+.lose { margin-top: .75rem; display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.lose .m { font: 11px var(--font-mono); color: var(--ink-soft); }
+.balanced { font-size: 1.5rem; color: var(--primary); }
+.balanced.no { color: var(--node-ai-ink); }
+.exec { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; }
+.exec th { padding: .5rem .75rem; font: 500 9px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); }
+.exec td { padding: .5rem .75rem; vertical-align: top; line-height: 1.375; border-top: 1px solid color-mix(in oklab, var(--grid) 40%, transparent); }
+.exec tr:nth-child(even) td { background: color-mix(in oklab, var(--surface) 40%, transparent); }
+.item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
+.item-head b { font-size: 14px; color: var(--primary); }
+.item-tag { flex: none; border: 1px solid color-mix(in oklab, var(--grid) 70%, transparent); padding: .125rem .375rem; font: 9px var(--font-mono); text-transform: uppercase; color: var(--ink-soft); }
+.sources { margin: 0; font: 10px var(--font-mono); color: var(--ink-soft); }
+article.notes { max-width: 72ch; padding: 0 1.5rem; font-size: 14px; line-height: 1.65; }
+article.notes h1 { font: 400 2.2rem/1.05 var(--font-display); color: var(--primary); }
+article.notes h2 { font: 400 1.4rem var(--font-display); color: var(--primary); margin-top: 1.5rem; }
+article.notes code { font: 12px var(--font-mono); }
+</style>
+</head>
+<body>
+<a class="sr-only" href="#main">Skip to content</a>
+<div class="ed-app-shell">
+  <aside class="ed-sidebar" id="sidebar" aria-label="Navigation"></aside>
+  <main id="main">
+    <div id="view-ledger"></div>
+    <div id="view-flow" hidden></div>
+    <div id="view-specs" hidden><article class="notes" id="notes"></article></div>
+  </main>
+</div>
+<div id="ed-tooltip" role="tooltip" hidden></div>
+<p class="sr-only" aria-live="polite" id="announce"></p>
+
+<script type="text/markdown" id="doc-specs">
+# Specs: what is publicly known
+
+**Synthetic page.** Corner Slice is a made-up pizza chain and every sample order is invented. The research below describes how real chains and public rules work. It is **not** Corner Slice’s process or any one company’s.
+
+Looked up 28 December 2026, as supplied in the build brief. The links were not re-opened when this page was built.
+
+## Confidence labels
+- **[A]** read from a primary source.
+- **[B]** read from trade press, an older article or unofficial code.
+- **[C]** from search-result summaries only, so treat as indicative.
+- **[D]** an assumption made for this sample.
+
+## Ordering and the order object
+- **[B]** Domino’s publishes no official developer API. An unofficial, reverse-engineered Python library shows the shape of an online order: `StoreID`, `Address {Street, City, Region, PostalCode, Type}`, `Products`, `Coupons`, `Payments`, `ServiceMethod`, `OrderChannel`, `OrderMethod`, `Amounts`, `AmountsBreakdown`, `EstimatedWaitMinutes`, `OrderID`, plus name, phone and email. https://github.com/ggrammar/pizzapi
+- **[B]** The same library’s call order is: load the store’s menu, validate the order (optional), price it, then place it. It also defines a store locator and an order tracker looked up by order key or phone number. https://github.com/ggrammar/pizzapi
+
+## Payment and fraud
+- **[C]** For online orders, authorising a card (reserving the money) is separate from capturing it (taking the money). A risky order can be reviewed before capture.
+- **[C]** Address (AVS) and security-code (CVV) checks are a first filter only. A wrong security code is a stronger warning than a partly matching address.
+- **[C]** Restaurants are advised to phone the customer to confirm large or unusual orders, and to limit repeated attempts.
+- Sources: https://www.mannypay.io/beyond-the-swipe/payment-processing/avs-and-cvv-checks-settings-that-stop-fraud-without-lost-sales/ · https://www.spoton.com/blog/prevent-online-ordering-fraud/
+
+## Kitchen
+- **[C]** The order appears on a kitchen screen at the dough station as soon as it enters the store system. https://kwickos.com/blog/pizzeria-operations-efficiency.html
+- **[B]** One 2013 account of a Domino’s kitchen: dough made in batches in the morning and chilled; at order time it is stretched, sauced, cheesed and topped. A timer started as the pizza enters the oven moves the tracker to “bake”, and its end moves it to “box”. Printing the label moves it to “delivery”. The label carries order number, box count such as 2/2, a carry-out mark, arrival time and customer name. https://6sigma.com/wheres-my-pizza-behind-the-scenes-at-dominos/
+- **[C]** Conveyor ovens: guides quote roughly 450 to 520 °F and 4 to 8 minutes, depending on the oven and product. https://www.bakers-rock.com/blog/commercial-conveyor-pizza-oven-temperature-time-guide-how-to-set-temperature-belt-speed-and-bake-time/
+- **[C]** Cutting, checking and boxing take about 1 to 2 minutes. Boxes wait on a heated rack until the whole order is ready and a driver is free. https://eathealthy365.com/pizza-hut-online-order-tracker-time-estimates/
+
+## Food safety (US, FDA Food Code 2022)
+- Source for all three: https://www.fda.gov/media/164194/download
+- **[A]** §3-501.16: food that needs temperature control is held hot at 135 °F (57 °C) or above, except when time is used as the control.
+- **[A]** §3-501.19: if time is the control, food starting at 135 °F or above can be without temperature control for up to 4 hours. It needs written procedures and a time mark, and is discarded if unmarked or over time.
+- **[A]** §3-602.12(C): consumers are told in writing about major food allergens in unpackaged food.
+- State and local codes adopt different editions, so the local one decides.
+
+## Dispatch, delivery and tracking
+- **[B]** Domino’s March 2026 tracker shows four stages: **placed, make, deliver** (or pick up), **mmm!**. The old quality-check stage was removed. It shows when the order went into the oven and when the driver left, offers GPS driver tracking, and estimates times with AI that uses live staff input. https://www.prnewswire.com/news-releases/dominos-updates-its-iconic-industry-first-tracker-for-an-even-better-customer-experience-302722163.html
+- **[B]** Domino’s was testing “smart dispatch” in six stores: if no driver will be back in time, the order is held and reaches the kitchen only when it fits. https://www.restaurantdive.com/news/dominos-tracker-update-artificial-intelligence-real-time-order-status/815556/
+- **[C]** Delivery systems time the driver to the food: assign when remaining prep time is about the driver’s travel time plus a buffer. Two orders share a trip only if the first customer’s added delay stays under a set limit. https://www.binaryops.co/blog/delivery-dispatch-driver-routing-live-tracking
+
+## After delivery
+- **[C]** Domino’s delivery insurance terms: report a problem no later than 16 hours after ordering; the make-good is a free medium two-topping pizza or a discount coupon, at the company’s discretion. https://eprize-content.s3.amazonaws.com/dominos/DeliveryInsurance/rules.pdf
+- **[C]** A “30 minutes or free” promise is no longer offered in most markets, so none is shown anywhere in this sample. https://getcircuit.com/package-tracker/blog/how-to-get-a-refund-from-dominos-for-late-delivery
+
+## What was assumed for Corner Slice ([D])
+- Capture timing: payment and tip are captured at close-out, after hand-off. Timing varies by merchant.
+- One submit key per checkout, used by the payment service and the store so a repeat submit does nothing.
+- Every checkout gets a ledger row from the first tap, including ones that never get an order number.
+- Delivery area: within 4 miles of store CS-014. Delivery fee $3.99. Tax 8% on food after the coupon.
+- Risk rules: 5 or more pizzas, or cash from a new phone number, or 3 or more attempts in 10 minutes.
+- Dispatch batch limit: 10 extra minutes for the first customer. Sample orders all travel alone.
+- At the door with no answer: one text, two calls, a 5 minute wait, then bring it back. Returned food is not sold again.
+- A failed delivery releases the card hold; the customer is not charged.
+- Problem reports are accepted for 16 hours, borrowed from the public term above.
+- Cooking does not wait for a driver: the “smart dispatch” hold-back is not modelled.
+- Rule names, versions and dates, all times, prices, people, addresses and phone numbers.
+
+## Using this page as a template
+Everything about the orders is in the `CONFIG` object in `starter-src.html`; the engine and layout read it.
+
+1. Write the brief: claim, audience, record, writers, invariant and source artefact (see SKILL.md).
+2. Replace the content in `CONFIG`. Keep `house-style.css` and `fonts.css` unless the brief asks for another look.
+3. Run `python scripts/pack.py starter-src.html out.html`, then `python scripts/check.py out.html`.
+4. Before sharing, search the file for real names, emails and local paths. Everything in it travels with it.
+</script>
+
+<script src="flow.js"></script>
+<script>
+/* =====================================================================
+   CONFIG: content only. Synthetic data.
+   ===================================================================== */
+const CONFIG = {
+ "terms": {
+  "record": "order",
+  "records": "orders",
+  "manifest": "app checkout log",
+  "heldLabel": "Not yet in the customer’s hands",
+  "verPrefix": "×",
+  "editNote": "A staff member made this decision. It is written through the Store system and marked as set by a person.",
+  "lockedNote": "A staff member decided something on this order. An automated update cannot undo it.",
+  "conflictNote": "Two writers disagreed. The person’s value was kept and the difference waits for review.",
+  "loseLabel": "Lose an order before the ledger"
+ },
+ "sidebar": {
+  "brand": [
+   "Corner",
+   "Slice"
+  ],
+  "section": "Order Ledger",
+  "nav": [
+   {
+    "route": "ledger",
+    "label": "Order ledger",
+    "icon": "database"
+   },
+   {
+    "route": "flow",
+    "label": "Process flow",
+    "icon": "flow"
+   },
+   {
+    "route": "specs",
+    "label": "Specs",
+    "icon": "book"
+   }
+  ],
+  "footChip": "Read the specs",
+  "footNote": "Synthetic data. Corner Slice is made up."
+ },
+ "header": {
+  "eyebrow": "Corner Slice · example",
+  "title": "Every pizza order is accounted for,",
+  "italic": "from tap to door",
+  "actions": [
+   {
+    "label": "Watch it fill up",
+    "href": "#live",
+    "solid": true,
+    "arrow": true
+   },
+   {
+    "label": "Read the specs",
+    "href": "#/specs"
+   }
+  ]
+ },
+ "lead": "When you order a pizza, four systems write down what they did. The ledger keeps all of it in one record per order, in order, with nothing overwritten. Every order, person and price here is invented.",
+ "map": {
+  "writersLabel": "Who writes to it",
+  "systems": [
+   {
+    "name": "Customer app",
+    "sub": "Checkouts, carts, problem reports",
+    "table": "checkout_log",
+    "api": "POST /checkouts"
+   },
+   {
+    "name": "Store system",
+    "sub": "Checks, kitchen steps, dispatch",
+    "table": "store_log",
+    "api": "POST /orders/{id}/store"
+   },
+   {
+    "name": "Payment service",
+    "sub": "Reserves, takes and releases money",
+    "table": "payment_log",
+    "api": "POST /orders/{id}/payments"
+   },
+   {
+    "name": "Driver app",
+    "sub": "Leaving, arriving, the hand-off",
+    "table": "driver_log",
+    "api": "POST /orders/{id}/delivery"
+   }
+  ],
+  "recordTitle": "Order Ledger",
+  "promises": [
+   "One row per checkout",
+   "Where it is now",
+   "Every rule and version",
+   "Every staff decision",
+   "Money taken once"
+  ],
+  "blockFoot": "Nothing is overwritten",
+  "claimsLabel": "Why we need it (click one)",
+  "claims": [
+   {
+    "id": "status",
+    "title": "Know where every order is",
+    "line": "One live status per order",
+    "tables": [
+     "ledger_events"
+    ],
+    "how": "Each change is a new numbered event. The status is read from the events, so it cannot disagree with the story."
+   },
+   {
+    "id": "money",
+    "title": "Charge once",
+    "line": "A repeat tap changes nothing",
+    "tables": [
+     "payment_log"
+    ],
+    "how": "Each checkout has one submit key. The payment service and the store both refuse a second request with the same key."
+   },
+   {
+    "id": "lost",
+    "title": "Nothing gets lost",
+    "line": "received = delivered + held",
+    "tables": [
+     "checkout_log",
+     "ledger_events"
+    ],
+    "how": "The app keeps its own list of checkouts. The ledger is compared with that list, so an order lost on the way in shows as unaccounted."
+   },
+   {
+    "id": "people",
+    "title": "A person’s decision holds",
+    "line": "Staff decisions are marked",
+    "tables": [
+     "ledger_events"
+    ],
+    "how": "A staff action is written through the Store system and marked as set by a person."
+   },
+   {
+    "id": "audit",
+    "title": "Explain any decision",
+    "line": "Rule and version on every step",
+    "tables": [
+     "rule_book"
+    ],
+    "how": "Each event names the rule and the version in force that day."
+   }
+  ],
+  "goal": "Goal: no lost order, no double charge, and a reason for every order that did not arrive."
+ },
+ "live": {
+  "eyebrow": "What it looks like",
+  "title": "A Friday night, filling up",
+  "lead": "One row per order. Each row shows who changed it last. Synthetic data: watch four writers fill the same record across eight orders. Hover, focus or tap anything underlined for a short explanation.",
+  "legendLabel": "Who writes to it",
+  "feedLabel": "The ordered story, newest first",
+  "autoplay": true,
+  "interval": 900,
+  "clock": {
+   "base": "2026-12-18T18:00:05Z",
+   "offsets": [
+    0,
+    110,
+    135,
+    155,
+    235,
+    245,
+    345,
+    355,
+    425,
+    475,
+    535,
+    565,
+    665,
+    715,
+    840,
+    865,
+    895,
+    955,
+    1095,
+    1097,
+    1105,
+    1385,
+    1395,
+    1435,
+    1555,
+    1615,
+    1620,
+    1795,
+    1915,
+    1930,
+    2035,
+    2105,
+    2155,
+    2155,
+    2175,
+    2195,
+    2210,
+    2345,
+    2395,
+    2497,
+    2498,
+    2505,
+    2506,
+    2695,
+    2775,
+    2815,
+    2875,
+    2875,
+    2935,
+    2995,
+    3005,
+    3115,
+    3305,
+    3475,
+    3735,
+    3775,
+    3775,
+    3805,
+    3835,
+    4015,
+    4555,
+    4570,
+    4795,
+    4795,
+    5035,
+    6255,
+    6275,
+    6895,
+    7075
+   ]
+  },
+  "writers": {
+   "app": {
+    "name": "Customer app",
+    "color": "var(--node-rule)"
+   },
+   "store": {
+    "name": "Store system",
+    "color": "var(--node-policy)"
+   },
+   "pay": {
+    "name": "Payment service",
+    "color": "var(--node-ai)"
+   },
+   "driver": {
+    "name": "Driver app",
+    "color": "var(--node-ext)"
+   }
+  },
+  "writerDefs": {
+   "app": "The app or website the customer orders from. Writes what the customer did: the checkout, the cart and a problem report.",
+   "store": "The counter and kitchen screen. Writes store checks, kitchen steps and dispatch. A staff action is written through it and marked \"set by a person\".",
+   "pay": "Reserves, takes, releases or refuses money. It only ever hands the ledger a payment type, a token and a status.",
+   "driver": "The app the driver carries. Writes leaving the store, arriving, and what happened at the door."
+  },
+  "columns": [
+   [
+    "Order",
+    "One reference per checkout, given at the first tap. Hover an order to see what it demonstrates."
+   ],
+   [
+    "Status now",
+    "Where the order is now. Every change is also saved as an event, so status and story always agree."
+   ],
+   [
+    "Bucket",
+    "Delivered, or Held. Held is anything not in the customer’s hands yet. Received = delivered + held."
+   ],
+   [
+    "Submits",
+    "How many times this checkout was submitted. A repeat is counted here and changes nothing else."
+   ],
+   [
+    "Total",
+    "Food, minus coupon, plus delivery fee and tax."
+   ],
+   [
+    "Rule + version",
+    "The rule and version behind the latest step."
+   ],
+   [
+    "Human",
+    "Shown when a staff member made a decision on this order."
+   ],
+   [
+    "Events",
+    "How many entries are shown in this order’s story."
+   ],
+   [
+    "Last updated by",
+    "Which of the four writers wrote the latest change."
+   ],
+   [
+    "Last update (UTC)",
+    "When the latest change was written, and when the order first appeared."
+   ],
+   [
+    "What happened",
+    "The latest event on this order, in plain words."
+   ]
+  ],
+  "events": [
+   {
+    "id": "CS-2201",
+    "type": "Delivery",
+    "w": "app",
+    "event": "checkout.opened",
+    "status": "checkout",
+    "note": "The customer started an order and chose delivery or carry-out",
+    "ver": 1,
+    "rule": "CHECKOUT v4"
+   },
+   {
+    "id": "CS-2201",
+    "type": "Delivery",
+    "w": "store",
+    "event": "note.read",
+    "status": "checkout",
+    "note": "A model read the delivery note and listed what it found",
+    "ver": 1,
+    "rule": "NOTE v1",
+    "value": "$25.03"
+   },
+   {
+    "id": "CS-2201",
+    "type": "Delivery",
+    "w": "pay",
+    "event": "payment.authorised",
+    "status": "approved",
+    "note": "The card was reserved for the amount",
+    "ver": 1,
+    "rule": "PAY v3",
+    "value": "$25.03"
+   },
+   {
+    "id": "CS-2201",
+    "type": "Delivery",
+    "w": "store",
+    "event": "order.placed",
+    "status": "placed",
+    "note": "The order got its order number, once",
+    "ver": 1,
+    "rule": "PLACE v2",
+    "value": "$25.03"
+   },
+   {
+    "id": "CS-2202",
+    "type": "Carry-out",
+    "w": "app",
+    "event": "checkout.opened",
+    "status": "checkout",
+    "note": "The customer started an order and chose delivery or carry-out",
+    "ver": 1,
+    "rule": "CHECKOUT v4"
+   },
+   {
+    "id": "CS-2201",
+    "type": "Delivery",
+    "w": "store",
+    "event": "kitchen.started",
+    "status": "making",
+    "note": "A cook started making the order",
+    "ver": 1,
+    "rule": "MAKE v2",
+    "value": "$25.03"
+   },
+   {
+    "id": "CS-2202",
+    "type": "Carry-out",
+    "w": "pay",
+    "event": "payment.authorised",
+    "status": "approved",
+    "note": "The card was reserved for the amount",
+    "ver": 1,
+    "rule": "PAY v3",
+    "value": "$16.19"
+   },
+   {
+    "id": "CS-2202",
+    "type": "Carry-out",
+    "w": "store",
+    "event": "order.placed",
+    "status": "placed",
+    "note": "The order got its order number, once",
+    "ver": 1,
+    "rule": "PLACE v2",
+    "value": "$16.19"
+   },
+   {
+    "id": "CS-2201",
+    "type": "Delivery",
+    "w": "store",
+    "event": "oven.in",
+    "status": "baking",
+    "note": "A cook put the order on the oven belt and started the timer",
+    "ver": 1,
+    "rule": "BAKE v1",
+    "value": "$25.03"
+   },
+   {
+    "id": "CS-2202",
+    "type": "Carry-out",
+    "w": "store",
+    "event": "kitchen.started",
+    "status": "making",
+    "note": "A cook started making the order",
+    "ver": 1,
+    "rule": "MAKE v2",
+    "value": "$16.19"
+   },
+   {
+    "id": "CS-2203",
+    "type": "Delivery",
+    "w": "app",
+    "event": "checkout.opened",
+    "status": "checkout",
+    "note": "The customer started an order and chose delivery or carry-out",
+    "ver": 1,
+    "rule": "CHECKOUT v4"
+   },
+   {
+    "id": "CS-2203",
+    "type": "Delivery",
+    "w": "store",
+    "event": "store.out_of_area",
+    "status": "out_of_area",
+    "note": "The address is outside the store’s delivery area",
+    "ver": 1,
+    "rule": "STORE v2"
+   },
+   {
+    "id": "CS-2202",
+    "type": "Carry-out",
+    "w": "store",
+    "event": "oven.in",
+    "status": "baking",
+    "note": "A cook put the order on the oven belt and started the timer",
+    "ver": 1,
+    "rule": "BAKE v1",
+    "value": "$16.19"
+   },
+   {
+    "id": "CS-2204",
+    "type": "Delivery",
+    "w": "app",
+    "event": "checkout.opened",
+    "status": "checkout",
+    "note": "The customer started an order and chose delivery or carry-out",
+    "ver": 1,
+    "rule": "CHECKOUT v4"
+   },
+   {
+    "id": "CS-2204",
+    "type": "Delivery",
+    "w": "pay",
+    "event": "payment.declined",
+    "status": "declined",
+    "note": "The card was refused",
+    "ver": 1,
+    "rule": "PAY v3",
+    "value": "$42.30"
+   },
+   {
+    "id": "CS-2201",
+    "type": "Delivery",
+    "w": "store",
+    "event": "box.labelled",
+    "status": "boxed",
+    "note": "The order was checked, cut, boxed and labelled",
+    "ver": 1,
+    "rule": "BOX v2",
+    "value": "$25.03"
+   },
+   {
+    "id": "CS-2205",
+    "type": "Delivery",
+    "w": "app",
+    "event": "checkout.opened",
+    "status": "checkout",
+    "note": "The customer started an order and chose delivery or carry-out",
+    "ver": 1,
+    "rule": "CHECKOUT v4"
+   },
+   {
+    "id": "CS-2201",
+    "type": "Delivery",
+    "w": "store",
+    "event": "driver.assigned",
+    "status": "assigned",
+    "note": "The store gave the order to a driver",
+    "ver": 1,
+    "rule": "DISPATCH v2",
+    "value": "$25.03"
+   },
+   {
+    "id": "CS-2205",
+    "type": "Delivery",
+    "w": "pay",
+    "event": "payment.cash_chosen",
+    "status": "cash_pending",
+    "note": "The customer chose to pay cash",
+    "ver": 1,
+    "rule": "PAY v3",
+    "value": "$100.59"
+   },
+   {
+    "id": "CS-2205",
+    "type": "Delivery",
+    "w": "store",
+    "event": "risk.flagged",
+    "status": "with_staff",
+    "note": "A risk rule sent the order to a person",
+    "ver": 1,
+    "rule": "RISK v3",
+    "value": "$100.59"
+   },
+   {
+    "id": "CS-2202",
+    "type": "Carry-out",
+    "w": "store",
+    "event": "box.labelled",
+    "status": "boxed",
+    "note": "The order was checked, cut, boxed and labelled",
+    "ver": 1,
+    "rule": "BOX v2",
+    "value": "$16.19"
+   },
+   {
+    "id": "CS-2205",
+    "type": "Delivery",
+    "w": "store",
+    "event": "desk.approved",
+    "status": "cash_ok",
+    "note": "A staff member called the customer, then allowed the order to continue",
+    "ver": 1,
+    "rule": "DESK v4",
+    "value": "$100.59",
+    "edit": true
+   },
+   {
+    "id": "CS-2205",
+    "type": "Delivery",
+    "w": "store",
+    "event": "order.placed",
+    "status": "placed",
+    "note": "The order got its order number, once",
+    "ver": 1,
+    "rule": "PLACE v2",
+    "value": "$100.59"
+   },
+   {
+    "id": "CS-2201",
+    "type": "Delivery",
+    "w": "driver",
+    "event": "delivery.left",
+    "status": "on_road",
+    "note": "The driver left the store",
+    "ver": 1,
+    "rule": "ROAD v1",
+    "value": "$25.03"
+   },
+   {
+    "id": "CS-2205",
+    "type": "Delivery",
+    "w": "store",
+    "event": "kitchen.started",
+    "status": "making",
+    "note": "A cook started making the order",
+    "ver": 1,
+    "rule": "MAKE v2",
+    "value": "$100.59"
+   },
+   {
+    "id": "CS-2202",
+    "type": "Carry-out",
+    "w": "store",
+    "event": "order.collected",
+    "status": "collected",
+    "note": "The customer picked the order up at the counter",
+    "ver": 1,
+    "rule": "CLOSE v2",
+    "value": "$16.19"
+   },
+   {
+    "id": "CS-2202",
+    "type": "Carry-out",
+    "w": "pay",
+    "event": "payment.captured",
+    "status": "collected",
+    "note": "The reserved money was taken, once",
+    "ver": 1,
+    "rule": "CLOSE v2",
+    "value": "$16.19"
+   },
+   {
+    "id": "CS-2206",
+    "type": "Delivery",
+    "w": "app",
+    "event": "checkout.opened",
+    "status": "checkout",
+    "note": "The customer started an order and chose delivery or carry-out",
+    "ver": 1,
+    "rule": "CHECKOUT v4"
+   },
+   {
+    "id": "CS-2206",
+    "type": "Delivery",
+    "w": "pay",
+    "event": "payment.authorised",
+    "status": "approved",
+    "note": "The card was reserved for the amount",
+    "ver": 1,
+    "rule": "PAY v3",
+    "value": "$29.35"
+   },
+   {
+    "id": "CS-2206",
+    "type": "Delivery",
+    "w": "store",
+    "event": "order.placed",
+    "status": "placed",
+    "note": "The order got its order number, once",
+    "ver": 1,
+    "rule": "PLACE v2",
+    "value": "$29.35"
+   },
+   {
+    "id": "CS-2207",
+    "type": "Delivery",
+    "w": "app",
+    "event": "checkout.opened",
+    "status": "checkout",
+    "note": "The customer started an order and chose delivery or carry-out",
+    "ver": 1,
+    "rule": "CHECKOUT v4"
+   },
+   {
+    "id": "CS-2205",
+    "type": "Delivery",
+    "w": "store",
+    "event": "oven.in",
+    "status": "baking",
+    "note": "A cook put the order on the oven belt and started the timer",
+    "ver": 1,
+    "rule": "BAKE v1",
+    "value": "$100.59"
+   },
+   {
+    "id": "CS-2206",
+    "type": "Delivery",
+    "w": "store",
+    "event": "kitchen.started",
+    "status": "making",
+    "note": "A cook started making the order",
+    "ver": 1,
+    "rule": "MAKE v2",
+    "value": "$29.35"
+   },
+   {
+    "id": "CS-2207",
+    "type": "Delivery",
+    "w": "pay",
+    "event": "payment.authorised",
+    "status": "approved",
+    "note": "The card was reserved for the amount",
+    "ver": 1,
+    "rule": "PAY v3",
+    "value": "$32.04"
+   },
+   {
+    "id": "CS-2207",
+    "type": "Delivery",
+    "w": "store",
+    "event": "order.placed",
+    "status": "placed",
+    "note": "The order got its order number, once",
+    "ver": 1,
+    "rule": "PLACE v2",
+    "value": "$32.04"
+   },
+   {
+    "id": "CS-2201",
+    "type": "Delivery",
+    "w": "driver",
+    "event": "delivery.handed_over",
+    "status": "delivered",
+    "note": "The driver handed the food to the customer",
+    "ver": 1,
+    "rule": "DOOR v2",
+    "value": "$25.03"
+   },
+   {
+    "id": "CS-2201",
+    "type": "Delivery",
+    "w": "pay",
+    "event": "payment.captured",
+    "status": "delivered",
+    "note": "The reserved money was taken, once",
+    "ver": 1,
+    "rule": "CLOSE v2",
+    "value": "$25.03"
+   },
+   {
+    "id": "CS-2206",
+    "type": "Delivery",
+    "w": "store",
+    "event": "oven.in",
+    "status": "baking",
+    "note": "A cook put the order on the oven belt and started the timer",
+    "ver": 1,
+    "rule": "BAKE v1",
+    "value": "$29.35"
+   },
+   {
+    "id": "CS-2208",
+    "type": "Delivery",
+    "w": "app",
+    "event": "checkout.opened",
+    "status": "checkout",
+    "note": "The customer started an order and chose delivery or carry-out",
+    "ver": 1,
+    "rule": "CHECKOUT v4"
+   },
+   {
+    "id": "CS-2208",
+    "type": "Delivery",
+    "w": "pay",
+    "event": "payment.authorised",
+    "status": "approved",
+    "note": "The card was reserved for the amount",
+    "ver": 1,
+    "rule": "PAY v3",
+    "value": "$29.89"
+   },
+   {
+    "id": "CS-2208",
+    "type": "Delivery",
+    "w": "pay",
+    "event": "payment.repeat_refused",
+    "status": "approved",
+    "note": "Second tap: same submit key",
+    "ver": 1,
+    "rule": "PAY v3",
+    "value": "$29.89"
+   },
+   {
+    "id": "CS-2208",
+    "type": "Delivery",
+    "w": "store",
+    "event": "order.placed",
+    "status": "placed",
+    "note": "The order got its order number, once",
+    "ver": 1,
+    "rule": "PLACE v2",
+    "value": "$29.89"
+   },
+   {
+    "id": "CS-2208",
+    "type": "Delivery",
+    "w": "store",
+    "event": "order.repeat_ignored",
+    "status": "placed",
+    "note": "Second tap ignored",
+    "ver": 2,
+    "rule": "PLACE v2",
+    "value": "$29.89"
+   },
+   {
+    "id": "CS-2205",
+    "type": "Delivery",
+    "w": "store",
+    "event": "box.labelled",
+    "status": "boxed",
+    "note": "The order was checked, cut, boxed and labelled",
+    "ver": 1,
+    "rule": "BOX v2",
+    "value": "$100.59"
+   },
+   {
+    "id": "CS-2206",
+    "type": "Delivery",
+    "w": "store",
+    "event": "box.labelled",
+    "status": "boxed",
+    "note": "The order was checked, cut, boxed and labelled",
+    "ver": 1,
+    "rule": "BOX v2",
+    "value": "$29.35"
+   },
+   {
+    "id": "CS-2205",
+    "type": "Delivery",
+    "w": "store",
+    "event": "driver.assigned",
+    "status": "assigned",
+    "note": "The store gave the order to a driver",
+    "ver": 1,
+    "rule": "DISPATCH v2",
+    "value": "$100.59"
+   },
+   {
+    "id": "CS-2206",
+    "type": "Delivery",
+    "w": "store",
+    "event": "driver.assigned",
+    "status": "assigned",
+    "note": "The store gave the order to a driver",
+    "ver": 1,
+    "rule": "DISPATCH v2",
+    "value": "$29.35"
+   },
+   {
+    "id": "CS-2207",
+    "type": "Delivery",
+    "w": "store",
+    "event": "kitchen.started",
+    "status": "making",
+    "note": "A cook started making the order",
+    "ver": 1,
+    "rule": "MAKE v2",
+    "value": "$32.04"
+   },
+   {
+    "id": "CS-2205",
+    "type": "Delivery",
+    "w": "driver",
+    "event": "delivery.left",
+    "status": "on_road",
+    "note": "The driver left the store",
+    "ver": 1,
+    "rule": "ROAD v1",
+    "value": "$100.59"
+   },
+   {
+    "id": "CS-2206",
+    "type": "Delivery",
+    "w": "driver",
+    "event": "delivery.left",
+    "status": "on_road",
+    "note": "The driver left the store",
+    "ver": 1,
+    "rule": "ROAD v1",
+    "value": "$29.35"
+   },
+   {
+    "id": "CS-2207",
+    "type": "Delivery",
+    "w": "store",
+    "event": "oven.in",
+    "status": "baking",
+    "note": "A cook put the order on the oven belt and started the timer",
+    "ver": 1,
+    "rule": "BAKE v1",
+    "value": "$32.04"
+   },
+   {
+    "id": "CS-2208",
+    "type": "Delivery",
+    "w": "store",
+    "event": "kitchen.started",
+    "status": "making",
+    "note": "A cook started making the order",
+    "ver": 2,
+    "rule": "MAKE v2",
+    "value": "$29.89"
+   },
+   {
+    "id": "CS-2208",
+    "type": "Delivery",
+    "w": "store",
+    "event": "oven.in",
+    "status": "baking",
+    "note": "A cook put the order on the oven belt and started the timer",
+    "ver": 2,
+    "rule": "BAKE v1",
+    "value": "$29.89"
+   },
+   {
+    "id": "CS-2207",
+    "type": "Delivery",
+    "w": "store",
+    "event": "box.labelled",
+    "status": "boxed",
+    "note": "The order was checked, cut, boxed and labelled",
+    "ver": 1,
+    "rule": "BOX v2",
+    "value": "$32.04"
+   },
+   {
+    "id": "CS-2208",
+    "type": "Delivery",
+    "w": "store",
+    "event": "box.labelled",
+    "status": "boxed",
+    "note": "The order was checked, cut, boxed and labelled",
+    "ver": 2,
+    "rule": "BOX v2",
+    "value": "$29.89"
+   },
+   {
+    "id": "CS-2205",
+    "type": "Delivery",
+    "w": "driver",
+    "event": "delivery.handed_over",
+    "status": "delivered",
+    "note": "The driver handed the food to the customer",
+    "ver": 1,
+    "rule": "DOOR v2",
+    "value": "$100.59"
+   },
+   {
+    "id": "CS-2208",
+    "type": "Delivery",
+    "w": "store",
+    "event": "driver.assigned",
+    "status": "assigned",
+    "note": "The store gave the order to a driver",
+    "ver": 2,
+    "rule": "DISPATCH v2",
+    "value": "$29.89"
+   },
+   {
+    "id": "CS-2205",
+    "type": "Delivery",
+    "w": "driver",
+    "event": "cash.received",
+    "status": "delivered",
+    "note": "Cash was taken at the door and recorded",
+    "ver": 1,
+    "rule": "CLOSE v2",
+    "value": "$100.59"
+   },
+   {
+    "id": "CS-2208",
+    "type": "Delivery",
+    "w": "driver",
+    "event": "delivery.left",
+    "status": "on_road",
+    "note": "The driver left the store",
+    "ver": 2,
+    "rule": "ROAD v1",
+    "value": "$29.89"
+   },
+   {
+    "id": "CS-2206",
+    "type": "Delivery",
+    "w": "driver",
+    "event": "delivery.no_answer",
+    "status": "no_answer",
+    "note": "The driver texted, called and waited, and nobody came",
+    "ver": 1,
+    "rule": "DOOR v2",
+    "value": "$29.35"
+   },
+   {
+    "id": "CS-2208",
+    "type": "Delivery",
+    "w": "driver",
+    "event": "delivery.handed_over",
+    "status": "delivered",
+    "note": "The driver handed the food to the customer",
+    "ver": 2,
+    "rule": "DOOR v2",
+    "value": "$29.89"
+   },
+   {
+    "id": "CS-2208",
+    "type": "Delivery",
+    "w": "pay",
+    "event": "payment.captured",
+    "status": "delivered",
+    "note": "The reserved money was taken, once",
+    "ver": 2,
+    "rule": "CLOSE v2",
+    "value": "$29.89"
+   },
+   {
+    "id": "CS-2206",
+    "type": "Delivery",
+    "w": "store",
+    "event": "desk.undeliverable",
+    "status": "undeliverable",
+    "note": "A staff member recorded why the order could not be delivered and chose remake or refund",
+    "ver": 1,
+    "rule": "DESK v4",
+    "value": "$29.35",
+    "edit": true
+   },
+   {
+    "id": "CS-2207",
+    "type": "Delivery",
+    "w": "store",
+    "event": "driver.assigned",
+    "status": "assigned",
+    "note": "The store gave the order to a driver",
+    "ver": 1,
+    "rule": "DISPATCH v2",
+    "value": "$32.04"
+   },
+   {
+    "id": "CS-2207",
+    "type": "Delivery",
+    "w": "driver",
+    "event": "delivery.left",
+    "status": "on_road",
+    "note": "The driver left the store",
+    "ver": 1,
+    "rule": "ROAD v1",
+    "value": "$32.04"
+   },
+   {
+    "id": "CS-2207",
+    "type": "Delivery",
+    "w": "driver",
+    "event": "delivery.handed_over",
+    "status": "delivered",
+    "note": "The driver handed the food to the customer",
+    "ver": 1,
+    "rule": "DOOR v2",
+    "value": "$32.04"
+   },
+   {
+    "id": "CS-2207",
+    "type": "Delivery",
+    "w": "pay",
+    "event": "payment.captured",
+    "status": "delivered",
+    "note": "The reserved money was taken, once",
+    "ver": 1,
+    "rule": "CLOSE v2",
+    "value": "$32.04"
+   },
+   {
+    "id": "CS-2207",
+    "type": "Delivery",
+    "w": "app",
+    "event": "report.opened",
+    "status": "delivered_report",
+    "note": "Garlic bread missing",
+    "ver": 1,
+    "rule": "CARE v1",
+    "value": "$32.04"
+   },
+   {
+    "id": "CS-2207",
+    "type": "Delivery",
+    "w": "store",
+    "event": "credit.issued",
+    "status": "delivered_credit",
+    "note": "A staff member gave a credit to make the problem good",
+    "ver": 1,
+    "rule": "CARE v1",
+    "value": "$32.04"
+   }
+  ],
+  "stories": {
+   "CS-2201": "Friday dinner. One large pepperoni and garlic bread, card, with a delivery note. Every gate passes. The full path, and a model reading that stays unverified until the driver confirms it.",
+   "CS-2202": "Carry-out. One margherita, paid by card on the website, picked up at the counter. No driver. A shorter path that still ends in Delivered, with no driver steps.",
+   "CS-2203": "Out of area. The address is too far from the store. It stops at the first gate and carry-out is offered. An early stop still leaves a row, a reason and an owner.",
+   "CS-2204": "Card declined. The card’s security code does not match. Nothing reaches the kitchen. No food is made without an approved payment.",
+   "CS-2205": "Office party. Six pizzas, cash, a phone number not seen before and a peanut allergy. A person decides. A rule hands the order to staff, and nothing is cooked until a person allows cash.",
+   "CS-2206": "Nobody answers. The driver arrives, texts and calls, waits and brings the food back. A person decides. A failed delivery ends in Held with a reason, an owner and no charge.",
+   "CS-2207": "Late and wrong. A busy half hour: delivered at 68 minutes with the garlic bread missing. A credit follows. A bad delivery is still recorded honestly, with a make-good and no second charge.",
+   "CS-2208": "Double tap. The customer taps “Place order” twice. One order, one authorisation, one pizza. A repeat submit is refused by payment and ignored at placing, so it is counted once."
+  },
+  "statusDefs": {
+   "checkout": "The customer has started an order but has not paid. Next: store, cart, price and payment checks.",
+   "approved": "The card is reserved (not yet charged). Next: the risk check, then an order number.",
+   "cash_pending": "The customer wants to pay cash. Nothing may be cooked until the rules or a person allow it.",
+   "with_staff": "A rule sent this order to a person. Next: staff call the customer and decide.",
+   "cash_ok": "A person has spoken to the customer and allowed cash. Next: an order number.",
+   "placed": "The order has its order number and is on the kitchen screen. Next: make it.",
+   "making": "Dough is being stretched and topped. Next: the oven.",
+   "baking": "The pizza is on the oven belt and the timer is running. Next: cut and box.",
+   "boxed": "Boxed and on the hot rack. Next: a driver, or the customer at the counter.",
+   "assigned": "A driver has this order but has not left the store. Next: leave.",
+   "on_road": "The driver has left with the food. Next: the door.",
+   "no_answer": "The driver could not hand the food over. Next: staff decide on a remake or a refund.",
+   "out_of_area": "Final. The address is too far for this store. Nothing was paid or cooked.",
+   "declined": "Final. The card was refused at the security check. Nothing was cooked.",
+   "undeliverable": "Final. The food could not be handed over. The card hold was released and the reason kept.",
+   "delivered": "Handed to the customer at the door.",
+   "collected": "Carry-out handed to the customer at the counter.",
+   "delivered_report": "Handed over, then the customer reported a problem. Next: staff decide on a remake or credit.",
+   "delivered_credit": "Handed over with a problem, and a credit was issued to make it good."
+  },
+  "eventDefs": {
+   "box.labelled": "The order was checked, cut, boxed and labelled.",
+   "cash.received": "Cash was taken at the door and recorded.",
+   "checkout.opened": "The customer started an order and chose delivery or carry-out.",
+   "credit.issued": "A staff member gave a credit to make the problem good.",
+   "delivery.handed_over": "The driver handed the food to the customer.",
+   "delivery.left": "The driver left the store.",
+   "delivery.no_answer": "The driver texted, called and waited, and nobody came.",
+   "desk.approved": "A staff member called the customer, then allowed the order to continue.",
+   "desk.undeliverable": "A staff member recorded why the order could not be delivered and chose remake or refund.",
+   "driver.assigned": "The store gave the order to a driver.",
+   "kitchen.started": "A cook started making the order.",
+   "note.read": "A model read the delivery note and listed what it found. Nobody has checked it yet.",
+   "order.collected": "The customer picked the order up at the counter.",
+   "order.placed": "The order got its order number, once.",
+   "order.repeat_ignored": "The same order was submitted again and ignored. It is still counted once.",
+   "oven.in": "A cook put the order on the oven belt and started the timer.",
+   "payment.authorised": "The card was reserved for the amount. No money has been taken yet.",
+   "payment.captured": "The reserved money was taken, once.",
+   "payment.cash_chosen": "The customer chose to pay cash.",
+   "payment.declined": "The card was refused. No money was reserved or taken.",
+   "payment.repeat_refused": "A second payment request with the same submit key was refused, so the card was not reserved twice.",
+   "report.opened": "The customer reported a problem after delivery.",
+   "risk.flagged": "A risk rule sent the order to a person.",
+   "store.out_of_area": "The address is outside the store’s delivery area."
+  },
+  "alertStatuses": [
+   "with_staff",
+   "declined",
+   "no_answer",
+   "out_of_area",
+   "undeliverable",
+   "delivered_report"
+  ],
+  "manifest": [
+   "CS-2201",
+   "CS-2202",
+   "CS-2203",
+   "CS-2204",
+   "CS-2205",
+   "CS-2206",
+   "CS-2207",
+   "CS-2208"
+  ]
+ },
+ "statusLabels": {
+  "checkout": "Checking out",
+  "approved": "Payment approved",
+  "cash_pending": "Cash, not yet allowed",
+  "with_staff": "Waiting for staff",
+  "cash_ok": "Cash allowed by staff",
+  "placed": "Order placed",
+  "making": "Being made",
+  "baking": "In the oven",
+  "boxed": "Boxed and waiting",
+  "assigned": "Driver assigned",
+  "on_road": "On the road",
+  "no_answer": "No answer at door",
+  "out_of_area": "Outside delivery area",
+  "declined": "Card declined",
+  "undeliverable": "Not delivered",
+  "delivered": "Delivered",
+  "collected": "Collected",
+  "delivered_report": "Delivered, problem reported",
+  "delivered_credit": "Delivered, credit given"
+ },
+ "buckets": {
+  "held": [
+   [
+    "checkout",
+    "Checking out"
+   ],
+   [
+    "approved",
+    "Payment approved"
+   ],
+   [
+    "cash_pending",
+    "Cash, not yet allowed"
+   ],
+   [
+    "with_staff",
+    "Waiting for staff"
+   ],
+   [
+    "cash_ok",
+    "Cash allowed by staff"
+   ],
+   [
+    "placed",
+    "Order placed"
+   ],
+   [
+    "making",
+    "Being made"
+   ],
+   [
+    "baking",
+    "In the oven"
+   ],
+   [
+    "boxed",
+    "Boxed and waiting"
+   ],
+   [
+    "assigned",
+    "Driver assigned"
+   ],
+   [
+    "on_road",
+    "On the road"
+   ],
+   [
+    "no_answer",
+    "No answer at door"
+   ],
+   [
+    "out_of_area",
+    "Outside delivery area"
+   ],
+   [
+    "declined",
+    "Card declined"
+   ],
+   [
+    "undeliverable",
+    "Not delivered"
+   ]
+  ],
+  "delivered": [
+   [
+    "delivered",
+    "Delivered"
+   ],
+   [
+    "collected",
+    "Collected"
+   ],
+   [
+    "delivered_report",
+    "Delivered, problem reported"
+   ],
+   [
+    "delivered_credit",
+    "Delivered, credit given"
+   ]
+  ]
+ },
+ "guarantees": {
+  "g1": {
+   "eyebrow": "Guarantee 1",
+   "title": "No order is charged twice",
+   "lead": "One submit key is made at checkout, and every system that touches money or food checks it.",
+   "note": "A double tap, a slow network or a retry sends the same key again. It is refused and recorded, never charged.",
+   "steps": [
+    [
+     "1",
+     "Make one submit key",
+     "checkout_log"
+    ],
+    [
+     "2",
+     "Reserve the money once",
+     "payment_log"
+    ],
+    [
+     "3",
+     "Give one order number",
+     "store_log"
+    ],
+    [
+     "4",
+     "Take the money once, after hand-off",
+     "payment_log"
+    ],
+    [
+     "5",
+     "Refuse and record any repeat",
+     "ledger_events"
+    ]
+   ]
+  },
+  "g2": {
+   "eyebrow": "Guarantee 2",
+   "title": "Every held order has a reason and an owner",
+   "lead": "{n} statuses, and each one belongs to exactly one bucket. An order in Held always says why and who has it.",
+   "flow": "checkout → approved → placed → making → baking → boxed → assigned → on_road → delivered"
+  },
+  "g3": {
+   "eyebrow": "Guarantee 3",
+   "title": "Every decision can be traced",
+   "lead": "Nothing is overwritten. Four layers per order show what was asked, what rules decided, what people changed and what was paid.",
+   "note": "Card numbers are never stored in any layer: only a type, a token and a status."
+  },
+  "g4": {
+   "eyebrow": "Guarantee 4",
+   "title": "Nothing is cooked before it is allowed",
+   "lead": "Walk through CS-2205, a six-pizza cash order from a new number.",
+   "stateLabel": "What the kitchen can see",
+   "conflict": "Until a person allows it, this order has no order number and never reaches the kitchen screen."
+  },
+  "g5": {
+   "eyebrow": "Guarantee 5",
+   "title": "No order is lost",
+   "lead": "The daily check compares the app’s own list of checkouts with what the ledger holds. Try losing an order and see the check fail.",
+   "note": "The list must come from the sender’s own log, never from the ledger, or the check can never fail.",
+   "manifest": [
+    "CS-2201",
+    "CS-2204",
+    "CS-2205",
+    "CS-2207"
+   ],
+   "loseRecord": "CS-2204"
+  },
+  "exec": {
+   "eyebrow": "Executive demo",
+   "title": "Four synthetic orders, one per promise",
+   "lead": "Each order proves something different."
+  },
+  "open": {
+   "eyebrow": "Before we build",
+   "title": "Open items",
+   "lead": "Undecided points are listed, not hidden."
+  }
+ },
+ "layers": [
+  {
+   "n": "1",
+   "name": "Asked",
+   "src": "Customer app",
+   "what": "Basket, address and note as sent",
+   "state": "checkout_log",
+   "ok": true
+  },
+  {
+   "n": "2",
+   "name": "Decided",
+   "src": "Store system",
+   "what": "Which rules ran, and their versions",
+   "state": "store_log",
+   "ok": true
+  },
+  {
+   "n": "3",
+   "name": "Changed",
+   "src": "Staff",
+   "what": "Decisions a person made",
+   "state": "ledger_events",
+   "ok": true
+  },
+  {
+   "n": "4",
+   "name": "Paid",
+   "src": "Payment service",
+   "what": "Reserved, taken or released",
+   "state": "payment_log",
+   "ok": true
+  }
+ ],
+ "steps": [
+  {
+   "t": "A large cash order arrives",
+   "d": "Six pizzas, cash, from a phone number not seen before.",
+   "f": [
+    [
+     "payment",
+     "cash",
+     ""
+    ],
+    [
+     "pizzas",
+     "6",
+     ""
+    ],
+    [
+     "kitchen screen",
+     "not shown",
+     ""
+    ]
+   ]
+  },
+  {
+   "t": "A rule sends it to a person",
+   "d": "The risk rule flags it. Nothing is cooked while it waits.",
+   "f": [
+    [
+     "status",
+     "with_staff",
+     "protected"
+    ],
+    [
+     "owner",
+     "Store staff",
+     ""
+    ],
+    [
+     "kitchen screen",
+     "not shown",
+     "protected"
+    ]
+   ]
+  },
+  {
+   "t": "Staff call and allow it",
+   "d": "A staff member confirms the order and the allergy information, then allows cash.",
+   "f": [
+    [
+     "status",
+     "cash_ok",
+     "updated"
+    ],
+    [
+     "decided by",
+     "a person",
+     "locked"
+    ],
+    [
+     "kitchen screen",
+     "not shown",
+     ""
+    ]
+   ]
+  },
+  {
+   "t": "It gets a number and is cooked",
+   "d": "Only now does the order appear on the kitchen screen.",
+   "f": [
+    [
+     "status",
+     "placed",
+     "updated"
+    ],
+    [
+     "decided by",
+     "a person",
+     "locked"
+    ],
+    [
+     "kitchen screen",
+     "shown",
+     "updated"
+    ]
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "id": "CS-2201",
+   "type": "Delivery",
+   "story": "Card authorised → made → baked → boxed → delivered → money taken",
+   "proves": "Every step on record",
+   "bucket": "delivered"
+  },
+  {
+   "id": "CS-2204",
+   "type": "Delivery",
+   "story": "Security code mismatch → declined, nothing cooked",
+   "proves": "No food without approved payment",
+   "bucket": "held"
+  },
+  {
+   "id": "CS-2205",
+   "type": "Delivery",
+   "story": "Flagged → staff call → cash allowed → delivered",
+   "proves": "A person decides what rules cannot",
+   "bucket": "delivered"
+  },
+  {
+   "id": "CS-2207",
+   "type": "Delivery",
+   "story": "Late and incomplete → problem reported → credit",
+   "proves": "Problems stay on the record",
+   "bucket": "delivered"
+  }
+ ],
+ "openItems": [
+  [
+   "Location history",
+   "How long is driver location kept, and who may see it?",
+   "Needs decision"
+  ],
+  [
+   "Held after closing",
+   "What is the customer told, and when, if an order is held after closing time?",
+   "Needs decision"
+  ],
+  [
+   "Held order owner",
+   "Who owns a held order after closing time, and which report tells them?",
+   "Team question"
+  ],
+  [
+   "Capture timing",
+   "Money is taken after hand-off in this example. Merchants differ.",
+   "Assumed"
+  ]
+ ],
+ "sources": "Synthetic example that ships with the evidence-dashboard skill. Public facts and their confidence labels are on the Specs page.",
+ "flow": {
+  "eyebrow": "Process flow",
+  "title": "From the first tap to",
+  "italic": "the front door",
+  "hash": "#/flow",
+  "ariaLabel": "Corner Slice order flow diagram",
+  "intro": "Pick a sample order and press **Run order**. A packet moves box by box; each step shows the checks, the decision and what was added to the order record. Select any box to read what it does. All sample orders are synthetic.",
+  "canvas": {
+   "w": 1180,
+   "h": 570
+  },
+  "nodeSize": {
+   "w": 116,
+   "h": 54
+  },
+  "nodes": {
+   "IN": {
+    "x": 70,
+    "y": 150,
+    "label": "Order starts",
+    "sub": "IN · rule",
+    "kind": "rule",
+    "info": {
+     "title": "Order starts",
+     "gate": "Adds to the order: channel, ServiceMethod",
+     "text": "The customer picks delivery or carry-out on the app, the website or the phone. The checkout gets one submit key."
+    }
+   },
+   "P01": {
+    "x": 200,
+    "y": 150,
+    "label": "Store match",
+    "sub": "P01 · rule",
+    "kind": "rule",
+    "info": {
+     "title": "Which store takes it?",
+     "gate": "Adds to the order: StoreID, Address",
+     "text": "Is the address inside a delivery area, and is that store open and taking orders? If not, the order stops here and carry-out is offered."
+    }
+   },
+   "P02": {
+    "x": 330,
+    "y": 150,
+    "label": "Cart",
+    "sub": "P02 · rule",
+    "kind": "rule",
+    "info": {
+     "title": "Can this store make it?",
+     "gate": "Adds to the order: Products, allergy",
+     "text": "Every item must be on this store’s menu with allowed sizes and toppings. The allergen notice is shown and the allergy box is read."
+    }
+   },
+   "P03": {
+    "x": 460,
+    "y": 150,
+    "label": "Price",
+    "sub": "P03 · rule",
+    "kind": "rule",
+    "info": {
+     "title": "What does it cost, and how long?",
+     "gate": "Adds to the order: Coupons, Amounts, EstimatedWaitMinutes",
+     "text": "The order is validated, any coupon applied, delivery fee and tax added, and a wait time quoted."
+    }
+   },
+   "P04": {
+    "x": 590,
+    "y": 50,
+    "label": "Read the note",
+    "sub": "P04 · ai",
+    "kind": "ai",
+    "info": {
+     "title": "A model reads the delivery note",
+     "gate": "Adds to the order: dropoff",
+     "text": "The free-text note becomes facts such as a gate code, each pointing to the words it came from. The model can be wrong: the facts are unverified until the driver confirms them."
+    }
+   },
+   "P05": {
+    "x": 720,
+    "y": 150,
+    "label": "Pay",
+    "sub": "P05 · rule",
+    "kind": "rule",
+    "info": {
+     "title": "Reserve the money",
+     "gate": "Adds to the order: Payments (type, token, status only)",
+     "text": "A card is authorised (reserved) and its address and security code checked. It is not charged yet. The card number is never stored, only a token."
+    }
+   },
+   "P06": {
+    "x": 850,
+    "y": 150,
+    "label": "Risk check",
+    "sub": "P06 · rule",
+    "kind": "rule",
+    "info": {
+     "title": "Does a person need to look?",
+     "gate": "Adds to the order: risk",
+     "text": "Large orders, cash from a new number and repeated attempts go to a person."
+    }
+   },
+   "P07": {
+    "x": 980,
+    "y": 150,
+    "label": "Place",
+    "sub": "P07 · rule",
+    "kind": "rule",
+    "info": {
+     "title": "Give it an order number",
+     "gate": "Adds to the order: OrderID, placedAt, tracker",
+     "text": "The order gets its number once. If the same submit arrives again it is ignored."
+    }
+   },
+   "P08": {
+    "x": 70,
+    "y": 420,
+    "label": "Make",
+    "sub": "P08 · kitchen",
+    "kind": "kitchen",
+    "info": {
+     "title": "Make the pizza",
+     "gate": "Adds to the order: tracker, madeAt",
+     "text": "Stretch, sauce, cheese and top, reading the kitchen screen. An allergy flag shows on the screen."
+    }
+   },
+   "P09": {
+    "x": 200,
+    "y": 420,
+    "label": "Bake",
+    "sub": "P09 · kitchen",
+    "kind": "kitchen",
+    "info": {
+     "title": "Bake it",
+     "gate": "Adds to the order: inOvenAt, outOfOvenAt",
+     "text": "Through the conveyor oven with a timer running."
+    }
+   },
+   "P10": {
+    "x": 330,
+    "y": 420,
+    "label": "Cut and box",
+    "sub": "P10 · kitchen",
+    "kind": "kitchen",
+    "info": {
+     "title": "Check, cut and box",
+     "gate": "Adds to the order: boxes",
+     "text": "Checked against the ticket, cut, boxed and labelled."
+    }
+   },
+   "P11": {
+    "x": 460,
+    "y": 420,
+    "label": "Hot hold",
+    "sub": "P11 · kitchen",
+    "kind": "kitchen",
+    "info": {
+     "title": "Keep it hot",
+     "gate": "Adds to the order: holdTempF, boxedAt",
+     "text": "Held on a heated rack at 135 °F or above, or time-marked, until the whole order is ready and a driver is free."
+    }
+   },
+   "P12": {
+    "x": 590,
+    "y": 520,
+    "label": "Dispatch",
+    "sub": "P12 · road",
+    "kind": "road",
+    "info": {
+     "title": "Choose a driver",
+     "gate": "Adds to the order: driver, batch, tracker",
+     "text": "A free driver is assigned. Two orders share a trip only if the first customer’s extra wait stays under the limit."
+    }
+   },
+   "P13": {
+    "x": 720,
+    "y": 520,
+    "label": "On the road",
+    "sub": "P13 · road",
+    "kind": "road",
+    "info": {
+     "title": "Drive it over",
+     "gate": "Adds to the order: leftStoreAt, etaMin",
+     "text": "Food in a hot bag, GPS on, arrival time kept up to date."
+    }
+   },
+   "P14": {
+    "x": 850,
+    "y": 520,
+    "label": "At the door",
+    "sub": "P14 · road",
+    "kind": "road",
+    "info": {
+     "title": "Hand it over",
+     "gate": "Adds to the order: deliveredAt, handoff",
+     "text": "The driver follows the drop-off facts and records the hand-off. If nobody answers, a person takes over."
+    }
+   },
+   "P15": {
+    "x": 980,
+    "y": 420,
+    "label": "Close out",
+    "sub": "P15 · rule",
+    "kind": "rule",
+    "info": {
+     "title": "Take the payment",
+     "gate": "Adds to the order: Payments, status, tracker",
+     "text": "The reserved money and any tip are taken once. When to capture varies between merchants; Corner Slice does it at close."
+    }
+   },
+   "P16": {
+    "x": 1110,
+    "y": 420,
+    "label": "After-care",
+    "sub": "P16 · person",
+    "kind": "person",
+    "info": {
+     "title": "Put a problem right",
+     "gate": "Adds to the order: aftercare",
+     "text": "A problem report can lead to a remake or a credit."
+    }
+   },
+   "DESK": {
+    "x": 810,
+    "y": 265,
+    "label": "Store staff",
+    "sub": "DESK · person",
+    "kind": "person",
+    "info": {
+     "title": "A person decides",
+     "gate": "Adds to the order: heldReason, decidedBy",
+     "text": "Staff call the customer, decide and write down the reason. Their entries are marked “set by a person”."
+    }
+   },
+   "STOP": {
+    "x": 250,
+    "y": 265,
+    "label": "Not delivered",
+    "sub": "STOP · rule",
+    "kind": "rule",
+    "info": {
+     "title": "The order ends here",
+     "gate": "Adds to the order: status, heldReason",
+     "text": "Declined, out of area, cancelled or undeliverable. Any card hold is released and the reason is kept."
+    }
+   },
+   "LOG": {
+    "x": 640,
+    "y": 330,
+    "label": "Order ledger",
+    "sub": "LOG · record",
+    "kind": "record",
+    "info": {
+     "title": "The record of everything",
+     "gate": "Adds nothing to the order JSON",
+     "text": "Every entry is added here and never overwritten. The dotted lines show traces from the store match, payment, risk check, hot hold and the door."
+    }
+   }
+  },
+  "kinds": {
+   "rule": {
+    "color": "var(--node-rule)",
+    "label": "rule: software decides"
+   },
+   "ai": {
+    "color": "var(--node-ai)",
+    "badge": "AI",
+    "label": "ai: a model reads text"
+   },
+   "kitchen": {
+    "color": "var(--node-policy)",
+    "label": "kitchen: people make food"
+   },
+   "road": {
+    "color": "var(--node-ext)",
+    "label": "road: driver"
+   },
+   "person": {
+    "color": "var(--warning)",
+    "label": "person: a staff decision"
+   },
+   "record": {
+    "color": "var(--node-sink)",
+    "dashed": true,
+    "label": "record: the ledger"
+   }
+  },
+  "edges": {
+   "main": [
+    [
+     "IN",
+     "P01"
+    ],
+    [
+     "P01",
+     "P02"
+    ],
+    [
+     "P02",
+     "P03"
+    ],
+    [
+     "P03",
+     "P04"
+    ],
+    [
+     "P04",
+     "P05"
+    ],
+    [
+     "P03",
+     "P05"
+    ],
+    [
+     "P05",
+     "P06"
+    ],
+    [
+     "P06",
+     "P07"
+    ],
+    [
+     "DESK",
+     "P07"
+    ],
+    [
+     "P07",
+     "P08"
+    ],
+    [
+     "P08",
+     "P09"
+    ],
+    [
+     "P09",
+     "P10"
+    ],
+    [
+     "P10",
+     "P11"
+    ],
+    [
+     "P11",
+     "P12"
+    ],
+    [
+     "P11",
+     "P15"
+    ],
+    [
+     "P12",
+     "P13"
+    ],
+    [
+     "P13",
+     "P14"
+    ],
+    [
+     "P14",
+     "P15"
+    ],
+    [
+     "P15",
+     "P16"
+    ]
+   ],
+   "exit": [
+    [
+     "P01",
+     "STOP"
+    ],
+    [
+     "P05",
+     "STOP"
+    ],
+    [
+     "P06",
+     "DESK"
+    ],
+    [
+     "P14",
+     "DESK"
+    ],
+    [
+     "DESK",
+     "STOP"
+    ]
+   ],
+   "trace": [
+    [
+     "P01",
+     "LOG"
+    ],
+    [
+     "P05",
+     "LOG"
+    ],
+    [
+     "P06",
+     "LOG"
+    ],
+    [
+     "P11",
+     "LOG"
+    ],
+    [
+     "P14",
+     "LOG"
+    ]
+   ]
+  },
+  "legend": {
+   "main": "main path",
+   "exit": "exit: stopped or sent to a person",
+   "trace": "trace into the ledger",
+   "badge": "a model reads here"
+  },
+  "words": {
+   "useCase": "Use case",
+   "run": "Run",
+   "start": "Run order",
+   "packet": "ORDER",
+   "contextTitle": "Order record (JSON)",
+   "contextEmpty": "Press Run order. Each box adds its own lines here.",
+   "steps": "Steps"
+  },
+  "useCases": [
+   {
+    "id": "full",
+    "title": "The full path",
+    "blurb": "Nothing stops it",
+    "runs": [
+     "friday",
+     "carry"
+    ],
+    "showAll": true
+   },
+   {
+    "id": "early",
+    "title": "Stops early",
+    "blurb": "Nothing is cooked",
+    "runs": [
+     "outarea",
+     "declined"
+    ],
+    "showAll": true
+   },
+   {
+    "id": "person",
+    "title": "Back to a person",
+    "blurb": "Staff decide",
+    "runs": [
+     "office",
+     "nobody",
+     "late"
+    ],
+    "showAll": true
+   }
+  ],
+  "runs": [
+   {
+    "id": "friday",
+    "title": "Friday dinner",
+    "blurb": "One large pepperoni and garlic bread, card, with a delivery note. Every gate passes.",
+    "steps": [
+     {
+      "at": "IN",
+      "decision": "DELIVERY",
+      "tone": "info",
+      "title": "Order starts",
+      "detail": "Alex starts a delivery order on the app. The checkout gets one submit key, CS-2201, which is what stops the order being placed or charged twice.",
+      "checks": [
+       "Delivery or carry-out chosen",
+       "One submit key issued"
+      ],
+      "ctx": {
+       "channel": "app",
+       "ServiceMethod": "Delivery"
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "18:00:05"
+       }
+      ],
+      "rule": "CHECKOUT v4"
+     },
+     {
+      "at": "P01",
+      "decision": "IN AREA",
+      "tone": "pass",
+      "title": "Store match",
+      "detail": "The address is 1.8 miles from store CS-014, inside its 4 mile area, and the store is taking orders.",
+      "checks": [
+       "Address 1.8 mi, limit 4 mi",
+       "Store open and taking orders"
+      ],
+      "ctx": {
+       "StoreID": "CS-014",
+       "Address": {
+        "Street": "18 Sample Lane",
+        "City": "Fairbrook",
+        "Region": "EX",
+        "PostalCode": "00000",
+        "Type": "House"
+       }
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:00:40"
+       }
+      ],
+      "rule": "STORE v2"
+     },
+     {
+      "at": "P02",
+      "decision": "CART OK",
+      "tone": "pass",
+      "title": "Cart",
+      "detail": "All items are on this store’s menu, sizes and toppings are allowed, the allergen notice was shown and the allergy box is not ticked.",
+      "checks": [
+       "Items on this store’s menu",
+       "Allergen notice shown in writing",
+       "Allergy box: not ticked"
+      ],
+      "ctx": {
+       "Products": [
+        {
+         "name": "Large pepperoni",
+         "qty": 1,
+         "price": 15.99
+        },
+        {
+         "name": "Garlic bread",
+         "qty": 1,
+         "price": 6.49
+        }
+       ],
+       "allergy": {
+        "allergenNoticeShown": true,
+        "allergyBox": false
+       }
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "18:01:30"
+       }
+      ],
+      "rule": "CART v5"
+     },
+     {
+      "at": "P03",
+      "decision": "PRICED",
+      "tone": "pass",
+      "title": "Price",
+      "detail": "Total $25.03: food $22.48, coupon −$3.00, delivery fee $3.99, tax $1.56. Quoted wait: 35 minutes.",
+      "checks": [
+       "Total $25.03",
+       "Coupon valid and applied",
+       "Quoted wait 35 min"
+      ],
+      "ctx": {
+       "Coupons": [
+        "SAMPLE3"
+       ],
+       "Amounts": {
+        "subtotal": 22.48,
+        "discount": 3,
+        "deliveryFee": 3.99,
+        "tax": 1.56,
+        "total": 25.03
+       },
+       "EstimatedWaitMinutes": 35
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:01:50"
+       }
+      ],
+      "rule": "PRICE v7"
+     },
+     {
+      "at": "P04",
+      "decision": "NOTE READ",
+      "tone": "flag",
+      "title": "Read the note",
+      "detail": "A model read the delivery note and pulled out four facts, each tied to its own sentence. This is unverified until the driver confirms it at the door.",
+      "checks": [
+       "4 facts, each tied to a sentence",
+       "Name, phone, address copied as typed",
+       "Unverified until the driver confirms"
+      ],
+      "ctx": {
+       "dropoff": {
+        "gateCode": {
+         "value": "4412",
+         "ref": "S1"
+        },
+        "door": {
+         "value": "side door with the blue mat",
+         "ref": "S2"
+        },
+        "doNotRing": {
+         "value": true,
+         "ref": "S3"
+        },
+        "contact": {
+         "value": "text when outside",
+         "ref": "S4"
+        },
+        "verified": false
+       }
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:01:55"
+       }
+      ],
+      "rule": "NOTE v1"
+     },
+     {
+      "at": "P05",
+      "decision": "AUTHORISED",
+      "tone": "pass",
+      "title": "Pay",
+      "detail": "The payment service reserved $25.03 on the card. Address check: matched. Security-code check: matched. Nothing is charged yet. Only a token is kept.",
+      "checks": [
+       "Address check: matched",
+       "Security code check: matched",
+       "Authorised, not captured"
+      ],
+      "ctx": {
+       "Payments": {
+        "type": "card",
+        "token": "tok_sample_8821",
+        "status": "authorised"
+       }
+      },
+      "by": [
+       {
+        "w": "pay",
+        "person": false,
+        "t": "18:02:20"
+       }
+      ],
+      "rule": "PAY v3"
+     },
+     {
+      "at": "P06",
+      "decision": "LOW RISK",
+      "tone": "pass",
+      "title": "Risk check",
+      "detail": "Card payment, a phone number seen before, one attempt and a normal size. No person needed.",
+      "checks": [
+       "Fewer than 5 pizzas",
+       "Phone number seen before",
+       "One attempt"
+      ],
+      "ctx": {
+       "risk": {
+        "level": "low",
+        "reasons": []
+       }
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:02:22"
+       }
+      ],
+      "rule": "RISK v3"
+     },
+     {
+      "at": "P07",
+      "decision": "PLACED",
+      "tone": "pass",
+      "title": "Place",
+      "detail": "Order number CS014-1041 is given to submit key CS-2201. If the same key is sent again it is ignored.",
+      "checks": [
+       "Submit key not used before",
+       "Order number CS014-1041"
+      ],
+      "ctx": {
+       "OrderID": "CS014-1041",
+       "placedAt": "18:02:40",
+       "tracker": "placed"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:02:40"
+       }
+      ],
+      "rule": "PLACE v2"
+     },
+     {
+      "at": "P08",
+      "decision": "MADE",
+      "tone": "pass",
+      "title": "Make",
+      "detail": "Stretched, sauced, cheesed and topped from the kitchen screen.",
+      "checks": [
+       "Card authorised or cash allowed",
+       "No allergy flag",
+       "Cook marked it made"
+      ],
+      "ctx": {
+       "tracker": "making",
+       "madeAt": "18:07:00"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:04:10"
+       },
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:07:00"
+       }
+      ],
+      "rule": "MAKE v2"
+     },
+     {
+      "at": "P09",
+      "decision": "BAKED",
+      "tone": "pass",
+      "title": "Bake",
+      "detail": "On the conveyor belt for 6 minutes at the oven’s set heat, with the timer running.",
+      "checks": [
+       "Timer started going in",
+       "6 minutes on the belt"
+      ],
+      "ctx": {
+       "inOvenAt": "18:07:10",
+       "outOfOvenAt": "18:13:10"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:07:10"
+       },
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:13:10"
+       }
+      ],
+      "rule": "BAKE v1"
+     },
+     {
+      "at": "P10",
+      "decision": "BOXED",
+      "tone": "pass",
+      "title": "Cut and box",
+      "detail": "Checked against the ticket, cut and boxed. The label shows the order number, box count, delivery or carry-out, arrival time and name.",
+      "checks": [
+       "Ticket check ticked by hand",
+       "Box count 2/2",
+       "Label printed"
+      ],
+      "ctx": {
+       "boxes": [
+        {
+         "box": "1/2",
+         "holds": "Large pepperoni",
+         "label": "CS014-1041 · Delivery"
+        },
+        {
+         "box": "2/2",
+         "holds": "Garlic bread",
+         "label": "CS014-1041 · Delivery"
+        }
+       ]
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:14:30"
+       }
+      ],
+      "rule": "BOX v2"
+     },
+     {
+      "at": "P11",
+      "decision": "HOT",
+      "tone": "pass",
+      "title": "Hot hold",
+      "detail": "On the heated rack at 152 °F, above the 135 °F (57 °C) line in the FDA Food Code. Local code decides which edition applies.",
+      "checks": [
+       "Rack 152 °F, limit 135 °F",
+       "Waiting for the whole order and a driver"
+      ],
+      "ctx": {
+       "holdTempF": 152,
+       "boxedAt": "18:14:30"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:14:40"
+       }
+      ],
+      "rule": "HOLD v3"
+     },
+     {
+      "at": "P12",
+      "decision": "ASSIGNED",
+      "tone": "pass",
+      "title": "Dispatch",
+      "detail": "Driver D2 is free and takes the order. No second order could share the trip without adding more than 10 minutes.",
+      "checks": [
+       "Driver D2 free",
+       "Batch limit: 10 extra minutes",
+       "Goes alone"
+      ],
+      "ctx": {
+       "driver": "D2",
+       "batch": null,
+       "tracker": "delivery"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:16:00"
+       }
+      ],
+      "rule": "DISPATCH v2"
+     },
+     {
+      "at": "P13",
+      "decision": "EN ROUTE",
+      "tone": "info",
+      "title": "On the road",
+      "detail": "Driver D2 left with the food in a hot bag. GPS is on and the arrival estimate is 12 minutes.",
+      "checks": [
+       "Food in a hot bag",
+       "GPS on",
+       "Arrival in about 12 min"
+      ],
+      "ctx": {
+       "leftStoreAt": "18:24:00",
+       "etaMin": 12
+      },
+      "by": [
+       {
+        "w": "driver",
+        "person": false,
+        "t": "18:24:00"
+       }
+      ],
+      "rule": "ROAD v1"
+     },
+     {
+      "at": "P14",
+      "decision": "HANDED OVER",
+      "tone": "pass",
+      "title": "At the door",
+      "detail": "Alex got the food at the side door. The driver texted instead of ringing, and confirmed all four facts from the note.",
+      "checks": [
+       "Texted on arrival, did not ring",
+       "Side door with the blue mat",
+       "Driver confirmed the note"
+      ],
+      "ctx": {
+       "deliveredAt": "18:36:40",
+       "handoff": {
+        "method": "side door, after a text",
+        "noteConfirmed": true
+       }
+      },
+      "by": [
+       {
+        "w": "driver",
+        "person": false,
+        "t": "18:36:40"
+       }
+      ],
+      "rule": "DOOR v2"
+     },
+     {
+      "at": "P15",
+      "decision": "CLOSED",
+      "tone": "pass",
+      "title": "Close out",
+      "detail": "The reserved money is taken once: $25.03 plus a $4.00 tip.",
+      "checks": [
+       "Captured $29.03, one time",
+       "Includes $4.00 tip",
+       "Tracker closed"
+      ],
+      "ctx": {
+       "Payments": {
+        "type": "card",
+        "token": "tok_sample_8821",
+        "status": "captured",
+        "captured": 29.03,
+        "tip": 4
+       },
+       "status": "delivered",
+       "tracker": "done"
+      },
+      "by": [
+       {
+        "w": "pay",
+        "person": false,
+        "t": "18:36:55"
+       }
+      ],
+      "rule": "CLOSE v2"
+     }
+    ]
+   },
+   {
+    "id": "carry",
+    "title": "Carry-out",
+    "blurb": "One margherita, paid by card on the website, picked up at the counter. No driver.",
+    "steps": [
+     {
+      "at": "IN",
+      "decision": "CARRY-OUT",
+      "tone": "info",
+      "title": "Order starts",
+      "detail": "Sam starts a carry-out order on the web. The checkout gets one submit key, CS-2202, which is what stops the order being placed or charged twice.",
+      "checks": [
+       "Delivery or carry-out chosen",
+       "One submit key issued"
+      ],
+      "ctx": {
+       "channel": "web",
+       "ServiceMethod": "Carry-out"
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "18:04:00"
+       }
+      ],
+      "rule": "CHECKOUT v4"
+     },
+     {
+      "at": "P01",
+      "decision": "STORE OPEN",
+      "tone": "pass",
+      "title": "Store match",
+      "detail": "Sam picked store CS-014. It is open and taking orders, so no address is needed.",
+      "checks": [
+       "Carry-out: no address needed",
+       "Store open and taking orders"
+      ],
+      "ctx": {
+       "StoreID": "CS-014"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:04:20"
+       }
+      ],
+      "rule": "STORE v2"
+     },
+     {
+      "at": "P02",
+      "decision": "CART OK",
+      "tone": "pass",
+      "title": "Cart",
+      "detail": "All items are on this store’s menu, sizes and toppings are allowed, the allergen notice was shown and the allergy box is not ticked.",
+      "checks": [
+       "Items on this store’s menu",
+       "Allergen notice shown in writing",
+       "Allergy box: not ticked"
+      ],
+      "ctx": {
+       "Products": [
+        {
+         "name": "Large margherita",
+         "qty": 1,
+         "price": 14.99
+        }
+       ],
+       "allergy": {
+        "allergenNoticeShown": true,
+        "allergyBox": false
+       }
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "18:05:10"
+       }
+      ],
+      "rule": "CART v5"
+     },
+     {
+      "at": "P03",
+      "decision": "PRICED",
+      "tone": "pass",
+      "title": "Price",
+      "detail": "Total $16.19: food $14.99, coupon −$0.00, delivery fee $0.00, tax $1.20. Quoted wait: 20 minutes.",
+      "checks": [
+       "Total $16.19",
+       "No coupon entered",
+       "Quoted wait 20 min"
+      ],
+      "ctx": {
+       "Coupons": [],
+       "Amounts": {
+        "subtotal": 14.99,
+        "discount": 0,
+        "deliveryFee": 0,
+        "tax": 1.2,
+        "total": 16.19
+       },
+       "EstimatedWaitMinutes": 20
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:05:25"
+       }
+      ],
+      "rule": "PRICE v7"
+     },
+     {
+      "at": "P05",
+      "decision": "AUTHORISED",
+      "tone": "pass",
+      "title": "Pay",
+      "detail": "The payment service reserved $16.19 on the card. Address check: matched. Security-code check: matched. Nothing is charged yet. Only a token is kept.",
+      "checks": [
+       "Address check: matched",
+       "Security code check: matched",
+       "Authorised, not captured"
+      ],
+      "ctx": {
+       "Payments": {
+        "type": "card",
+        "token": "tok_sample_3307",
+        "status": "authorised"
+       }
+      },
+      "by": [
+       {
+        "w": "pay",
+        "person": false,
+        "t": "18:05:50"
+       }
+      ],
+      "rule": "PAY v3"
+     },
+     {
+      "at": "P06",
+      "decision": "LOW RISK",
+      "tone": "pass",
+      "title": "Risk check",
+      "detail": "Card payment, a phone number seen before, one attempt and a normal size. No person needed.",
+      "checks": [
+       "Fewer than 5 pizzas",
+       "Phone number seen before",
+       "One attempt"
+      ],
+      "ctx": {
+       "risk": {
+        "level": "low",
+        "reasons": []
+       }
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:05:52"
+       }
+      ],
+      "rule": "RISK v3"
+     },
+     {
+      "at": "P07",
+      "decision": "PLACED",
+      "tone": "pass",
+      "title": "Place",
+      "detail": "Order number CS014-1042 is given to submit key CS-2202. If the same key is sent again it is ignored.",
+      "checks": [
+       "Submit key not used before",
+       "Order number CS014-1042"
+      ],
+      "ctx": {
+       "OrderID": "CS014-1042",
+       "placedAt": "18:06:00",
+       "tracker": "placed"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:06:00"
+       }
+      ],
+      "rule": "PLACE v2"
+     },
+     {
+      "at": "P08",
+      "decision": "MADE",
+      "tone": "pass",
+      "title": "Make",
+      "detail": "Stretched, sauced, cheesed and topped from the kitchen screen.",
+      "checks": [
+       "Card authorised or cash allowed",
+       "No allergy flag",
+       "Cook marked it made"
+      ],
+      "ctx": {
+       "tracker": "making",
+       "madeAt": "18:11:00"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:08:00"
+       },
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:11:00"
+       }
+      ],
+      "rule": "MAKE v2"
+     },
+     {
+      "at": "P09",
+      "decision": "BAKED",
+      "tone": "pass",
+      "title": "Bake",
+      "detail": "On the conveyor belt for 6 minutes at the oven’s set heat, with the timer running.",
+      "checks": [
+       "Timer started going in",
+       "6 minutes on the belt"
+      ],
+      "ctx": {
+       "inOvenAt": "18:11:10",
+       "outOfOvenAt": "18:17:10"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:11:10"
+       },
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:17:10"
+       }
+      ],
+      "rule": "BAKE v1"
+     },
+     {
+      "at": "P10",
+      "decision": "BOXED",
+      "tone": "pass",
+      "title": "Cut and box",
+      "detail": "Checked against the ticket, cut and boxed. The label shows the order number, box count, delivery or carry-out, arrival time and name.",
+      "checks": [
+       "Ticket check ticked by hand",
+       "Box count 1/1",
+       "Label printed"
+      ],
+      "ctx": {
+       "boxes": [
+        {
+         "box": "1/1",
+         "holds": "Large margherita",
+         "label": "CS014-1042 · Carry-out"
+        }
+       ]
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:18:30"
+       }
+      ],
+      "rule": "BOX v2"
+     },
+     {
+      "at": "P11",
+      "decision": "HOT",
+      "tone": "pass",
+      "title": "Hot hold",
+      "detail": "On the heated rack at 156 °F, above the 135 °F (57 °C) line in the FDA Food Code. Local code decides which edition applies.",
+      "checks": [
+       "Rack 156 °F, limit 135 °F",
+       "Waiting for the whole order and a driver"
+      ],
+      "ctx": {
+       "holdTempF": 156,
+       "boxedAt": "18:18:30"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:18:40"
+       }
+      ],
+      "rule": "HOLD v3"
+     },
+     {
+      "at": "P15",
+      "decision": "COLLECTED",
+      "tone": "pass",
+      "title": "Close out",
+      "detail": "Sam gave the name and order number at the counter. The reserved $16.19 is taken once.",
+      "checks": [
+       "Name and order number matched",
+       "Captured $16.19, one time",
+       "Tracker closed"
+      ],
+      "ctx": {
+       "Payments": {
+        "type": "card",
+        "token": "tok_sample_3307",
+        "status": "captured",
+        "captured": 16.19
+       },
+       "status": "collected",
+       "tracker": "done"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:27:00"
+       },
+       {
+        "w": "pay",
+        "person": false,
+        "t": "18:27:05"
+       }
+      ],
+      "rule": "CLOSE v2"
+     }
+    ]
+   },
+   {
+    "id": "outarea",
+    "title": "Out of area",
+    "blurb": "The address is too far from the store. It stops at the first gate and carry-out is offered.",
+    "steps": [
+     {
+      "at": "IN",
+      "decision": "DELIVERY",
+      "tone": "info",
+      "title": "Order starts",
+      "detail": "Jo starts a delivery order on the app. The checkout gets one submit key, CS-2203, which is what stops the order being placed or charged twice.",
+      "checks": [
+       "Delivery or carry-out chosen",
+       "One submit key issued"
+      ],
+      "ctx": {
+       "channel": "app",
+       "ServiceMethod": "Delivery"
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "18:09:00"
+       }
+      ],
+      "rule": "CHECKOUT v4"
+     },
+     {
+      "at": "P01",
+      "decision": "OUT OF AREA",
+      "tone": "exit",
+      "title": "Store match",
+      "detail": "The address is 7.2 miles from the nearest open store, beyond its 4 mile area. The app offers carry-out instead.",
+      "checks": [
+       "Address 7.2 mi, limit 4 mi",
+       "Carry-out offered"
+      ],
+      "ctx": {
+       "StoreID": null,
+       "Address": {
+        "Street": "902 Farfield Road",
+        "City": "Fairbrook",
+        "Region": "EX",
+        "PostalCode": "00000",
+        "Type": "House"
+       }
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:09:30"
+       }
+      ],
+      "rule": "STORE v2"
+     },
+     {
+      "at": "STOP",
+      "decision": "NOT DELIVERED",
+      "tone": "exit",
+      "title": "Not delivered",
+      "detail": "Closed without delivery. Nothing was paid, so there is no card hold to release.",
+      "checks": [
+       "No payment to release",
+       "Reason and owner recorded"
+      ],
+      "ctx": {
+       "status": "not delivered",
+       "heldReason": "Outside the delivery area"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:09:31"
+       }
+      ],
+      "rule": "STOP v1"
+     }
+    ]
+   },
+   {
+    "id": "declined",
+    "title": "Card declined",
+    "blurb": "The card’s security code does not match. Nothing reaches the kitchen.",
+    "steps": [
+     {
+      "at": "IN",
+      "decision": "DELIVERY",
+      "tone": "info",
+      "title": "Order starts",
+      "detail": "Riley starts a delivery order on the web. The checkout gets one submit key, CS-2204, which is what stops the order being placed or charged twice.",
+      "checks": [
+       "Delivery or carry-out chosen",
+       "One submit key issued"
+      ],
+      "ctx": {
+       "channel": "web",
+       "ServiceMethod": "Delivery"
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "18:12:00"
+       }
+      ],
+      "rule": "CHECKOUT v4"
+     },
+     {
+      "at": "P01",
+      "decision": "IN AREA",
+      "tone": "pass",
+      "title": "Store match",
+      "detail": "The address is 2.6 miles from store CS-014, inside its 4 mile area, and the store is taking orders.",
+      "checks": [
+       "Address 2.6 mi, limit 4 mi",
+       "Store open and taking orders"
+      ],
+      "ctx": {
+       "StoreID": "CS-014",
+       "Address": {
+        "Street": "5 Placeholder Court",
+        "City": "Fairbrook",
+        "Region": "EX",
+        "PostalCode": "00000",
+        "Type": "Apartment"
+       }
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:12:30"
+       }
+      ],
+      "rule": "STORE v2"
+     },
+     {
+      "at": "P02",
+      "decision": "CART OK",
+      "tone": "pass",
+      "title": "Cart",
+      "detail": "All items are on this store’s menu, sizes and toppings are allowed, the allergen notice was shown and the allergy box is not ticked.",
+      "checks": [
+       "Items on this store’s menu",
+       "Allergen notice shown in writing",
+       "Allergy box: not ticked"
+      ],
+      "ctx": {
+       "Products": [
+        {
+         "name": "Large pepperoni",
+         "qty": 2,
+         "price": 15.99
+        },
+        {
+         "name": "Soda, 2 litres",
+         "qty": 1,
+         "price": 3.49
+        }
+       ],
+       "allergy": {
+        "allergenNoticeShown": true,
+        "allergyBox": false
+       }
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "18:13:20"
+       }
+      ],
+      "rule": "CART v5"
+     },
+     {
+      "at": "P03",
+      "decision": "PRICED",
+      "tone": "pass",
+      "title": "Price",
+      "detail": "Total $42.30: food $35.47, coupon −$0.00, delivery fee $3.99, tax $2.84. Quoted wait: 40 minutes.",
+      "checks": [
+       "Total $42.30",
+       "No coupon entered",
+       "Quoted wait 40 min"
+      ],
+      "ctx": {
+       "Coupons": [],
+       "Amounts": {
+        "subtotal": 35.47,
+        "discount": 0,
+        "deliveryFee": 3.99,
+        "tax": 2.84,
+        "total": 42.3
+       },
+       "EstimatedWaitMinutes": 40
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:13:35"
+       }
+      ],
+      "rule": "PRICE v7"
+     },
+     {
+      "at": "P05",
+      "decision": "DECLINED",
+      "tone": "exit",
+      "title": "Pay",
+      "detail": "The security code did not match. That is a stronger warning than a partly matching address, so the payment is refused. No money is reserved.",
+      "checks": [
+       "Address check: partial match",
+       "Security code check: did not match",
+       "Nothing authorised"
+      ],
+      "ctx": {
+       "Payments": {
+        "type": "card",
+        "token": "tok_sample_5519",
+        "status": "declined"
+       }
+      },
+      "by": [
+       {
+        "w": "pay",
+        "person": false,
+        "t": "18:14:05"
+       }
+      ],
+      "rule": "PAY v3"
+     },
+     {
+      "at": "STOP",
+      "decision": "NOT DELIVERED",
+      "tone": "exit",
+      "title": "Not delivered",
+      "detail": "Closed without delivery. There is no card hold to release and no order number was ever given.",
+      "checks": [
+       "No card hold to release",
+       "Nothing sent to the kitchen"
+      ],
+      "ctx": {
+       "status": "not delivered",
+       "heldReason": "Card declined"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:14:06"
+       }
+      ],
+      "rule": "STOP v1"
+     }
+    ]
+   },
+   {
+    "id": "office",
+    "title": "Office party",
+    "blurb": "Six pizzas, cash, a phone number not seen before and a peanut allergy. A person decides.",
+    "steps": [
+     {
+      "at": "IN",
+      "decision": "DELIVERY",
+      "tone": "info",
+      "title": "Order starts",
+      "detail": "Casey starts a delivery order on the web. The checkout gets one submit key, CS-2205, which is what stops the order being placed or charged twice.",
+      "checks": [
+       "Delivery or carry-out chosen",
+       "One submit key issued"
+      ],
+      "ctx": {
+       "channel": "web",
+       "ServiceMethod": "Delivery"
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "18:15:00"
+       }
+      ],
+      "rule": "CHECKOUT v4"
+     },
+     {
+      "at": "P01",
+      "decision": "IN AREA",
+      "tone": "pass",
+      "title": "Store match",
+      "detail": "The address is 3.1 miles from store CS-014, inside its 4 mile area, and the store is taking orders.",
+      "checks": [
+       "Address 3.1 mi, limit 4 mi",
+       "Store open and taking orders"
+      ],
+      "ctx": {
+       "StoreID": "CS-014",
+       "Address": {
+        "Street": "400 Mockup Plaza, Floor 3",
+        "City": "Fairbrook",
+        "Region": "EX",
+        "PostalCode": "00000",
+        "Type": "Business"
+       }
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:15:40"
+       }
+      ],
+      "rule": "STORE v2"
+     },
+     {
+      "at": "P02",
+      "decision": "CART, ALLERGY",
+      "tone": "flag",
+      "title": "Cart",
+      "detail": "All items are on the menu. The allergy box is ticked for peanut, so a flag follows the order to the kitchen screen. The allergen notice was shown in writing.",
+      "checks": [
+       "Items on this store’s menu",
+       "Allergen notice shown in writing",
+       "Allergy box ticked: peanut"
+      ],
+      "ctx": {
+       "Products": [
+        {
+         "name": "Large pepperoni",
+         "qty": 3,
+         "price": 15.99
+        },
+        {
+         "name": "Large cheese",
+         "qty": 2,
+         "price": 13.99
+        },
+        {
+         "name": "Medium veggie",
+         "qty": 1,
+         "price": 13.49
+        }
+       ],
+       "allergy": {
+        "allergenNoticeShown": true,
+        "allergyBox": true,
+        "allergen": "peanut"
+       }
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "18:17:30"
+       }
+      ],
+      "rule": "CART v5"
+     },
+     {
+      "at": "P03",
+      "decision": "PRICED",
+      "tone": "pass",
+      "title": "Price",
+      "detail": "Total $100.59: food $89.44, coupon −$0.00, delivery fee $3.99, tax $7.16. Quoted wait: 50 minutes.",
+      "checks": [
+       "Total $100.59",
+       "No coupon entered",
+       "Quoted wait 50 min"
+      ],
+      "ctx": {
+       "Coupons": [],
+       "Amounts": {
+        "subtotal": 89.44,
+        "discount": 0,
+        "deliveryFee": 3.99,
+        "tax": 7.16,
+        "total": 100.59
+       },
+       "EstimatedWaitMinutes": 50
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:18:00"
+       }
+      ],
+      "rule": "PRICE v7"
+     },
+     {
+      "at": "P05",
+      "decision": "CASH CHOSEN",
+      "tone": "flag",
+      "title": "Pay",
+      "detail": "Casey chose cash. There is no card to reserve, so nothing may be cooked until the risk rules or a person allow it.",
+      "checks": [
+       "Payment type: cash",
+       "No card to authorise",
+       "Not yet allowed"
+      ],
+      "ctx": {
+       "Payments": {
+        "type": "cash",
+        "token": null,
+        "status": "not yet allowed"
+       }
+      },
+      "by": [
+       {
+        "w": "pay",
+        "person": false,
+        "t": "18:18:20"
+       }
+      ],
+      "rule": "PAY v3"
+     },
+     {
+      "at": "P06",
+      "decision": "TO A PERSON",
+      "tone": "flag",
+      "title": "Risk check",
+      "detail": "Three things at once: six pizzas, cash and a phone number never seen before. The order goes to the store desk.",
+      "checks": [
+       "6 pizzas: limit is 4",
+       "Cash from a new phone number",
+       "Peanut allergy to confirm"
+      ],
+      "ctx": {
+       "risk": {
+        "level": "review",
+        "reasons": [
+         "6 pizzas",
+         "cash",
+         "new phone number"
+        ]
+       }
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:18:22"
+       }
+      ],
+      "rule": "RISK v3"
+     },
+     {
+      "at": "DESK",
+      "decision": "APPROVED",
+      "tone": "pass",
+      "title": "Store staff",
+      "detail": "The shift lead phoned Casey, confirmed the order and the cash, read back the allergen information and said the kitchen cannot promise it is peanut-free. Casey accepted. Approved.",
+      "checks": [
+       "Phoned the customer",
+       "Allergen information confirmed",
+       "Cash allowed, order approved"
+      ],
+      "ctx": {
+       "heldReason": "Large cash order from a new number (cleared after a phone call)",
+       "decidedBy": "Shift lead (sample)"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:23:10"
+       }
+      ],
+      "rule": "DESK v4"
+     },
+     {
+      "at": "P07",
+      "decision": "PLACED",
+      "tone": "pass",
+      "title": "Place",
+      "detail": "Order number CS014-1043 is given to submit key CS-2205. If the same key is sent again it is ignored.",
+      "checks": [
+       "Submit key not used before",
+       "Order number CS014-1043"
+      ],
+      "ctx": {
+       "OrderID": "CS014-1043",
+       "placedAt": "18:23:20",
+       "tracker": "placed"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:23:20"
+       }
+      ],
+      "rule": "PLACE v2"
+     },
+     {
+      "at": "P08",
+      "decision": "MADE, FLAGGED",
+      "tone": "flag",
+      "title": "Make",
+      "detail": "The peanut allergy flag shows on the kitchen screen while the order is stretched, sauced, cheesed and topped. The kitchen cannot promise a peanut-free pizza.",
+      "checks": [
+       "Card authorised or cash allowed",
+       "Allergy flag on screen: peanut",
+       "Cook marked it made"
+      ],
+      "ctx": {
+       "tracker": "making",
+       "madeAt": "18:35:00"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:26:00"
+       },
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:35:00"
+       }
+      ],
+      "rule": "MAKE v2"
+     },
+     {
+      "at": "P09",
+      "decision": "BAKED",
+      "tone": "pass",
+      "title": "Bake",
+      "detail": "On the conveyor belt for 8 minutes at the oven’s set heat, with the timer running.",
+      "checks": [
+       "Timer started going in",
+       "8 minutes on the belt"
+      ],
+      "ctx": {
+       "inOvenAt": "18:35:10",
+       "outOfOvenAt": "18:43:10"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:35:10"
+       },
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:43:10"
+       }
+      ],
+      "rule": "BAKE v1"
+     },
+     {
+      "at": "P10",
+      "decision": "BOXED",
+      "tone": "pass",
+      "title": "Cut and box",
+      "detail": "Checked against the ticket, cut and boxed. The label shows the order number, box count, delivery or carry-out, arrival time and name.",
+      "checks": [
+       "Ticket check ticked by hand",
+       "Box count 6/6",
+       "Label printed"
+      ],
+      "ctx": {
+       "boxes": [
+        {
+         "box": "1/6",
+         "holds": "Pepperoni",
+         "label": "CS014-1043 · Delivery"
+        },
+        {
+         "box": "2/6",
+         "holds": "Pepperoni",
+         "label": "CS014-1043 · Delivery"
+        },
+        {
+         "box": "3/6",
+         "holds": "Pepperoni",
+         "label": "CS014-1043 · Delivery"
+        },
+        {
+         "box": "4/6",
+         "holds": "Cheese",
+         "label": "CS014-1043 · Delivery"
+        },
+        {
+         "box": "5/6",
+         "holds": "Cheese",
+         "label": "CS014-1043 · Delivery"
+        },
+        {
+         "box": "6/6",
+         "holds": "Medium veggie",
+         "label": "CS014-1043 · Delivery"
+        }
+       ]
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:45:00"
+       }
+      ],
+      "rule": "BOX v2"
+     },
+     {
+      "at": "P11",
+      "decision": "HOT",
+      "tone": "pass",
+      "title": "Hot hold",
+      "detail": "On the heated rack at 158 °F, above the 135 °F (57 °C) line in the FDA Food Code. Local code decides which edition applies.",
+      "checks": [
+       "Rack 158 °F, limit 135 °F",
+       "Waiting for the whole order and a driver"
+      ],
+      "ctx": {
+       "holdTempF": 158,
+       "boxedAt": "18:45:00"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:45:30"
+       }
+      ],
+      "rule": "HOLD v3"
+     },
+     {
+      "at": "P12",
+      "decision": "ASSIGNED",
+      "tone": "pass",
+      "title": "Dispatch",
+      "detail": "Driver D1 is free and takes the order. Six boxes fill the run, so nothing else shares it.",
+      "checks": [
+       "Driver D1 free",
+       "Batch limit: 10 extra minutes",
+       "Goes alone"
+      ],
+      "ctx": {
+       "driver": "D1",
+       "batch": null,
+       "tracker": "delivery"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:47:00"
+       }
+      ],
+      "rule": "DISPATCH v2"
+     },
+     {
+      "at": "P13",
+      "decision": "EN ROUTE",
+      "tone": "info",
+      "title": "On the road",
+      "detail": "Driver D1 left with the food in a hot bag. GPS is on and the arrival estimate is 14 minutes.",
+      "checks": [
+       "Food in a hot bag",
+       "GPS on",
+       "Arrival in about 14 min"
+      ],
+      "ctx": {
+       "leftStoreAt": "18:49:00",
+       "etaMin": 14
+      },
+      "by": [
+       {
+        "w": "driver",
+        "person": false,
+        "t": "18:49:00"
+       }
+      ],
+      "rule": "ROAD v1"
+     },
+     {
+      "at": "P14",
+      "decision": "HANDED OVER",
+      "tone": "pass",
+      "title": "At the door",
+      "detail": "Six boxes handed over at the third-floor reception, and cash taken.",
+      "checks": [
+       "Six boxes handed over",
+       "Cash counted",
+       "Hand-off recorded"
+      ],
+      "ctx": {
+       "deliveredAt": "19:03:00",
+       "handoff": {
+        "method": "at reception",
+        "boxes": 6
+       }
+      },
+      "by": [
+       {
+        "w": "driver",
+        "person": false,
+        "t": "19:03:00"
+       }
+      ],
+      "rule": "DOOR v2"
+     },
+     {
+      "at": "P15",
+      "decision": "CLOSED",
+      "tone": "pass",
+      "title": "Close out",
+      "detail": "The driver recorded $100.59 cash. There is no card to charge.",
+      "checks": [
+       "Cash $100.59 recorded once",
+       "No card charge",
+       "Tracker closed"
+      ],
+      "ctx": {
+       "Payments": {
+        "type": "cash",
+        "token": null,
+        "status": "received",
+        "captured": 100.59
+       },
+       "status": "delivered",
+       "tracker": "done"
+      },
+      "by": [
+       {
+        "w": "driver",
+        "person": false,
+        "t": "19:03:30"
+       }
+      ],
+      "rule": "CLOSE v2"
+     }
+    ]
+   },
+   {
+    "id": "nobody",
+    "title": "Nobody answers",
+    "blurb": "The driver arrives, texts and calls, waits and brings the food back. A person decides.",
+    "steps": [
+     {
+      "at": "IN",
+      "decision": "DELIVERY",
+      "tone": "info",
+      "title": "Order starts",
+      "detail": "Morgan starts a delivery order on the app. The checkout gets one submit key, CS-2206, which is what stops the order being placed or charged twice.",
+      "checks": [
+       "Delivery or carry-out chosen",
+       "One submit key issued"
+      ],
+      "ctx": {
+       "channel": "app",
+       "ServiceMethod": "Delivery"
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "18:30:00"
+       }
+      ],
+      "rule": "CHECKOUT v4"
+     },
+     {
+      "at": "P01",
+      "decision": "IN AREA",
+      "tone": "pass",
+      "title": "Store match",
+      "detail": "The address is 2.2 miles from store CS-014, inside its 4 mile area, and the store is taking orders.",
+      "checks": [
+       "Address 2.2 mi, limit 4 mi",
+       "Store open and taking orders"
+      ],
+      "ctx": {
+       "StoreID": "CS-014",
+       "Address": {
+        "Street": "77 Specimen Street",
+        "City": "Fairbrook",
+        "Region": "EX",
+        "PostalCode": "00000",
+        "Type": "House"
+       }
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:30:35"
+       }
+      ],
+      "rule": "STORE v2"
+     },
+     {
+      "at": "P02",
+      "decision": "CART OK",
+      "tone": "pass",
+      "title": "Cart",
+      "detail": "All items are on this store’s menu, sizes and toppings are allowed, the allergen notice was shown and the allergy box is not ticked.",
+      "checks": [
+       "Items on this store’s menu",
+       "Allergen notice shown in writing",
+       "Allergy box: not ticked"
+      ],
+      "ctx": {
+       "Products": [
+        {
+         "name": "Medium veggie",
+         "qty": 1,
+         "price": 13.49
+        },
+        {
+         "name": "Chicken wings (8)",
+         "qty": 1,
+         "price": 9.99
+        }
+       ],
+       "allergy": {
+        "allergenNoticeShown": true,
+        "allergyBox": false
+       }
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "18:31:20"
+       }
+      ],
+      "rule": "CART v5"
+     },
+     {
+      "at": "P03",
+      "decision": "PRICED",
+      "tone": "pass",
+      "title": "Price",
+      "detail": "Total $29.35: food $23.48, coupon −$0.00, delivery fee $3.99, tax $1.88. Quoted wait: 40 minutes.",
+      "checks": [
+       "Total $29.35",
+       "No coupon entered",
+       "Quoted wait 40 min"
+      ],
+      "ctx": {
+       "Coupons": [],
+       "Amounts": {
+        "subtotal": 23.48,
+        "discount": 0,
+        "deliveryFee": 3.99,
+        "tax": 1.88,
+        "total": 29.35
+       },
+       "EstimatedWaitMinutes": 40
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:31:35"
+       }
+      ],
+      "rule": "PRICE v7"
+     },
+     {
+      "at": "P05",
+      "decision": "AUTHORISED",
+      "tone": "pass",
+      "title": "Pay",
+      "detail": "The payment service reserved $29.35 on the card. Address check: matched. Security-code check: matched. Nothing is charged yet. Only a token is kept.",
+      "checks": [
+       "Address check: matched",
+       "Security code check: matched",
+       "Authorised, not captured"
+      ],
+      "ctx": {
+       "Payments": {
+        "type": "card",
+        "token": "tok_sample_6642",
+        "status": "authorised"
+       }
+      },
+      "by": [
+       {
+        "w": "pay",
+        "person": false,
+        "t": "18:32:00"
+       }
+      ],
+      "rule": "PAY v3"
+     },
+     {
+      "at": "P06",
+      "decision": "LOW RISK",
+      "tone": "pass",
+      "title": "Risk check",
+      "detail": "Card payment, a phone number seen before, one attempt and a normal size. No person needed.",
+      "checks": [
+       "Fewer than 5 pizzas",
+       "Phone number seen before",
+       "One attempt"
+      ],
+      "ctx": {
+       "risk": {
+        "level": "low",
+        "reasons": []
+       }
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:32:02"
+       }
+      ],
+      "rule": "RISK v3"
+     },
+     {
+      "at": "P07",
+      "decision": "PLACED",
+      "tone": "pass",
+      "title": "Place",
+      "detail": "Order number CS014-1044 is given to submit key CS-2206. If the same key is sent again it is ignored.",
+      "checks": [
+       "Submit key not used before",
+       "Order number CS014-1044"
+      ],
+      "ctx": {
+       "OrderID": "CS014-1044",
+       "placedAt": "18:32:15",
+       "tracker": "placed"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:32:15"
+       }
+      ],
+      "rule": "PLACE v2"
+     },
+     {
+      "at": "P08",
+      "decision": "MADE",
+      "tone": "pass",
+      "title": "Make",
+      "detail": "Stretched, sauced, cheesed and topped from the kitchen screen.",
+      "checks": [
+       "Card authorised or cash allowed",
+       "No allergy flag",
+       "Cook marked it made"
+      ],
+      "ctx": {
+       "tracker": "making",
+       "madeAt": "18:39:00"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:36:00"
+       },
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:39:00"
+       }
+      ],
+      "rule": "MAKE v2"
+     },
+     {
+      "at": "P09",
+      "decision": "BAKED",
+      "tone": "pass",
+      "title": "Bake",
+      "detail": "On the conveyor belt for 6 minutes at the oven’s set heat, with the timer running.",
+      "checks": [
+       "Timer started going in",
+       "6 minutes on the belt"
+      ],
+      "ctx": {
+       "inOvenAt": "18:39:10",
+       "outOfOvenAt": "18:45:10"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:39:10"
+       },
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:45:10"
+       }
+      ],
+      "rule": "BAKE v1"
+     },
+     {
+      "at": "P10",
+      "decision": "BOXED",
+      "tone": "pass",
+      "title": "Cut and box",
+      "detail": "Checked against the ticket, cut and boxed. The label shows the order number, box count, delivery or carry-out, arrival time and name.",
+      "checks": [
+       "Ticket check ticked by hand",
+       "Box count 2/2",
+       "Label printed"
+      ],
+      "ctx": {
+       "boxes": [
+        {
+         "box": "1/2",
+         "holds": "Medium veggie",
+         "label": "CS014-1044 · Delivery"
+        },
+        {
+         "box": "2/2",
+         "holds": "Chicken wings",
+         "label": "CS014-1044 · Delivery"
+        }
+       ]
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:46:20"
+       }
+      ],
+      "rule": "BOX v2"
+     },
+     {
+      "at": "P11",
+      "decision": "HOT",
+      "tone": "pass",
+      "title": "Hot hold",
+      "detail": "On the heated rack at 149 °F, above the 135 °F (57 °C) line in the FDA Food Code. Local code decides which edition applies.",
+      "checks": [
+       "Rack 149 °F, limit 135 °F",
+       "Waiting for the whole order and a driver"
+      ],
+      "ctx": {
+       "holdTempF": 149,
+       "boxedAt": "18:46:20"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:46:30"
+       }
+      ],
+      "rule": "HOLD v3"
+     },
+     {
+      "at": "P12",
+      "decision": "ASSIGNED",
+      "tone": "pass",
+      "title": "Dispatch",
+      "detail": "Driver D2 is free and takes the order. No other order was close enough to share the trip.",
+      "checks": [
+       "Driver D2 free",
+       "Batch limit: 10 extra minutes",
+       "Goes alone"
+      ],
+      "ctx": {
+       "driver": "D2",
+       "batch": null,
+       "tracker": "delivery"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:48:00"
+       }
+      ],
+      "rule": "DISPATCH v2"
+     },
+     {
+      "at": "P13",
+      "decision": "EN ROUTE",
+      "tone": "info",
+      "title": "On the road",
+      "detail": "Driver D2 left with the food in a hot bag. GPS is on and the arrival estimate is 12 minutes.",
+      "checks": [
+       "Food in a hot bag",
+       "GPS on",
+       "Arrival in about 12 min"
+      ],
+      "ctx": {
+       "leftStoreAt": "18:50:00",
+       "etaMin": 12
+      },
+      "by": [
+       {
+        "w": "driver",
+        "person": false,
+        "t": "18:50:00"
+       }
+      ],
+      "rule": "ROAD v1"
+     },
+     {
+      "at": "P14",
+      "decision": "NO ANSWER",
+      "tone": "flag",
+      "title": "At the door",
+      "detail": "The driver arrived at 19:02, texted once, called twice and waited 5 minutes. Nobody came, so the food went back to the store.",
+      "checks": [
+       "1 text and 2 calls",
+       "Waited 5 minutes",
+       "Food brought back"
+      ],
+      "ctx": {
+       "handoff": {
+        "method": null,
+        "arrivedAt": "19:02:00",
+        "attempts": [
+         "text",
+         "call",
+         "call"
+        ],
+        "waitedMin": 5
+       }
+      },
+      "by": [
+       {
+        "w": "driver",
+        "person": false,
+        "t": "19:07:00"
+       },
+       {
+        "w": "driver",
+        "person": false,
+        "t": "19:18:00"
+       }
+      ],
+      "rule": "DOOR v2"
+     },
+     {
+      "at": "DESK",
+      "decision": "REFUND",
+      "tone": "exit",
+      "title": "Store staff",
+      "detail": "The shift lead could not reach Morgan either. They recorded why, chose a refund over a remake, and binned the returned food.",
+      "checks": [
+       "Called the customer, no reply",
+       "Refund chosen, not a remake",
+       "Returned food not sold again"
+      ],
+      "ctx": {
+       "heldReason": "Nobody answered at the door after a text, two calls and a wait",
+       "decidedBy": "Shift lead (sample)"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "19:20:00"
+       }
+      ],
+      "rule": "DESK v4"
+     },
+     {
+      "at": "STOP",
+      "decision": "NOT DELIVERED",
+      "tone": "exit",
+      "title": "Not delivered",
+      "detail": "Because the card was only reserved, the refund is a release: nothing was ever taken.",
+      "checks": [
+       "Card hold released",
+       "Nothing was captured",
+       "Reason and owner recorded"
+      ],
+      "ctx": {
+       "status": "not delivered",
+       "heldReason": "Nobody answered",
+       "Payments": {
+        "type": "card",
+        "token": "tok_sample_6642",
+        "status": "released"
+       }
+      },
+      "by": [
+       {
+        "w": "pay",
+        "person": false,
+        "t": "19:20:30"
+       }
+      ],
+      "rule": "STOP v1"
+     }
+    ]
+   },
+   {
+    "id": "late",
+    "title": "Late and wrong",
+    "blurb": "A busy half hour: delivered at 68 minutes with the garlic bread missing. A credit follows.",
+    "steps": [
+     {
+      "at": "IN",
+      "decision": "DELIVERY",
+      "tone": "info",
+      "title": "Order starts",
+      "detail": "Robin starts a delivery order on the app. The checkout gets one submit key, CS-2207, which is what stops the order being placed or charged twice.",
+      "checks": [
+       "Delivery or carry-out chosen",
+       "One submit key issued"
+      ],
+      "ctx": {
+       "channel": "app",
+       "ServiceMethod": "Delivery"
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "18:34:00"
+       }
+      ],
+      "rule": "CHECKOUT v4"
+     },
+     {
+      "at": "P01",
+      "decision": "IN AREA",
+      "tone": "pass",
+      "title": "Store match",
+      "detail": "The address is 3.4 miles from store CS-014, inside its 4 mile area, and the store is taking orders.",
+      "checks": [
+       "Address 3.4 mi, limit 4 mi",
+       "Store open and taking orders"
+      ],
+      "ctx": {
+       "StoreID": "CS-014",
+       "Address": {
+        "Street": "31 Testcase Avenue",
+        "City": "Fairbrook",
+        "Region": "EX",
+        "PostalCode": "00000",
+        "Type": "House"
+       }
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:34:30"
+       }
+      ],
+      "rule": "STORE v2"
+     },
+     {
+      "at": "P02",
+      "decision": "CART OK",
+      "tone": "pass",
+      "title": "Cart",
+      "detail": "All items are on this store’s menu, sizes and toppings are allowed, the allergen notice was shown and the allergy box is not ticked.",
+      "checks": [
+       "Items on this store’s menu",
+       "Allergen notice shown in writing",
+       "Allergy box: not ticked"
+      ],
+      "ctx": {
+       "Products": [
+        {
+         "name": "Large pepperoni",
+         "qty": 1,
+         "price": 15.99
+        },
+        {
+         "name": "Garlic bread",
+         "qty": 1,
+         "price": 6.49
+        },
+        {
+         "name": "Soda, 2 litres",
+         "qty": 1,
+         "price": 3.49
+        }
+       ],
+       "allergy": {
+        "allergenNoticeShown": true,
+        "allergyBox": false
+       }
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "18:35:30"
+       }
+      ],
+      "rule": "CART v5"
+     },
+     {
+      "at": "P03",
+      "decision": "PRICED",
+      "tone": "pass",
+      "title": "Price",
+      "detail": "Total $32.04: food $25.97, coupon −$0.00, delivery fee $3.99, tax $2.08. Quoted wait: 35 minutes.",
+      "checks": [
+       "Total $32.04",
+       "No coupon entered",
+       "Quoted wait 35 min"
+      ],
+      "ctx": {
+       "Coupons": [],
+       "Amounts": {
+        "subtotal": 25.97,
+        "discount": 0,
+        "deliveryFee": 3.99,
+        "tax": 2.08,
+        "total": 32.04
+       },
+       "EstimatedWaitMinutes": 35
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:35:45"
+       }
+      ],
+      "rule": "PRICE v7"
+     },
+     {
+      "at": "P05",
+      "decision": "AUTHORISED",
+      "tone": "pass",
+      "title": "Pay",
+      "detail": "The payment service reserved $32.04 on the card. Address check: partial match. Security-code check: matched. Nothing is charged yet. Only a token is kept.",
+      "checks": [
+       "Address check: partial match",
+       "Security code check: matched",
+       "Authorised, not captured"
+      ],
+      "ctx": {
+       "Payments": {
+        "type": "card",
+        "token": "tok_sample_7095",
+        "status": "authorised"
+       }
+      },
+      "by": [
+       {
+        "w": "pay",
+        "person": false,
+        "t": "18:36:00"
+       }
+      ],
+      "rule": "PAY v3"
+     },
+     {
+      "at": "P06",
+      "decision": "LOW RISK",
+      "tone": "pass",
+      "title": "Risk check",
+      "detail": "Card payment, a phone number seen before, one attempt and a normal size. No person needed.",
+      "checks": [
+       "Fewer than 5 pizzas",
+       "Phone number seen before",
+       "One attempt"
+      ],
+      "ctx": {
+       "risk": {
+        "level": "low",
+        "reasons": []
+       }
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:36:05"
+       }
+      ],
+      "rule": "RISK v3"
+     },
+     {
+      "at": "P07",
+      "decision": "PLACED",
+      "tone": "pass",
+      "title": "Place",
+      "detail": "Order number CS014-1045 is given to submit key CS-2207. If the same key is sent again it is ignored.",
+      "checks": [
+       "Submit key not used before",
+       "Order number CS014-1045"
+      ],
+      "ctx": {
+       "OrderID": "CS014-1045",
+       "placedAt": "18:36:20",
+       "tracker": "placed"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:36:20"
+       }
+      ],
+      "rule": "PLACE v2"
+     },
+     {
+      "at": "P08",
+      "decision": "MADE",
+      "tone": "pass",
+      "title": "Make",
+      "detail": "Stretched, sauced, cheesed and topped from the kitchen screen.",
+      "checks": [
+       "Card authorised or cash allowed",
+       "No allergy flag",
+       "Cook marked it made"
+      ],
+      "ctx": {
+       "tracker": "making",
+       "madeAt": "18:50:00"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:48:00"
+       },
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:50:00"
+       }
+      ],
+      "rule": "MAKE v2"
+     },
+     {
+      "at": "P09",
+      "decision": "BAKED",
+      "tone": "pass",
+      "title": "Bake",
+      "detail": "On the conveyor belt for 6 minutes at the oven’s set heat, with the timer running.",
+      "checks": [
+       "Timer started going in",
+       "6 minutes on the belt"
+      ],
+      "ctx": {
+       "inOvenAt": "18:50:10",
+       "outOfOvenAt": "18:56:10"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:50:10"
+       },
+       {
+        "w": "store",
+        "person": false,
+        "t": "18:56:10"
+       }
+      ],
+      "rule": "BAKE v1"
+     },
+     {
+      "at": "P10",
+      "decision": "BOXED",
+      "tone": "flag",
+      "title": "Cut and box",
+      "detail": "The pizza was boxed and the soda set beside it. The garlic bread was left on the rack, but the hand tick said the ticket was complete.",
+      "checks": [
+       "Ticket check ticked by hand",
+       "Items are not scanned: nothing catches it",
+       "1 label(s) printed"
+      ],
+      "ctx": {
+       "boxes": [
+        {
+         "box": "1/1",
+         "holds": "Large pepperoni",
+         "label": "CS014-1045 · Delivery"
+        }
+       ]
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:58:00"
+       }
+      ],
+      "rule": "BOX v2"
+     },
+     {
+      "at": "P11",
+      "decision": "HOT",
+      "tone": "pass",
+      "title": "Hot hold",
+      "detail": "On the heated rack at 141 °F, above the 135 °F (57 °C) line in the FDA Food Code. Local code decides which edition applies.",
+      "checks": [
+       "Rack 141 °F, limit 135 °F",
+       "Waiting for the whole order and a driver"
+      ],
+      "ctx": {
+       "holdTempF": 141,
+       "boxedAt": "18:58:00"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": true,
+        "t": "18:58:10"
+       }
+      ],
+      "rule": "HOLD v3"
+     },
+     {
+      "at": "P12",
+      "decision": "ASSIGNED",
+      "tone": "pass",
+      "title": "Dispatch",
+      "detail": "Driver D1 is free and takes the order. Both drivers were out, so it waited on the rack until D1 came back.",
+      "checks": [
+       "Driver D1 free",
+       "Batch limit: 10 extra minutes",
+       "Goes alone"
+      ],
+      "ctx": {
+       "driver": "D1",
+       "batch": null,
+       "tracker": "delivery"
+      },
+      "by": [
+       {
+        "w": "store",
+        "person": false,
+        "t": "19:20:00"
+       }
+      ],
+      "rule": "DISPATCH v2"
+     },
+     {
+      "at": "P13",
+      "decision": "EN ROUTE",
+      "tone": "info",
+      "title": "On the road",
+      "detail": "Driver D1 left with the food in a hot bag. GPS is on and the arrival estimate is 20 minutes.",
+      "checks": [
+       "Food in a hot bag",
+       "GPS on",
+       "Arrival in about 20 min"
+      ],
+      "ctx": {
+       "leftStoreAt": "19:24:00",
+       "etaMin": 20
+      },
+      "by": [
+       {
+        "w": "driver",
+        "person": false,
+        "t": "19:24:00"
+       }
+      ],
+      "rule": "ROAD v1"
+     },
+     {
+      "at": "P14",
+      "decision": "HANDED OVER",
+      "tone": "pass",
+      "title": "At the door",
+      "detail": "Handed over 68 minutes after it was placed, against a quote of 35. The garlic bread was not in the bag.",
+      "checks": [
+       "68 minutes, quoted 35",
+       "Handed to a person",
+       "Missing side not yet known"
+      ],
+      "ctx": {
+       "deliveredAt": "19:44:20",
+       "handoff": {
+        "method": "to a person at the door"
+       }
+      },
+      "by": [
+       {
+        "w": "driver",
+        "person": false,
+        "t": "19:44:20"
+       }
+      ],
+      "rule": "DOOR v2"
+     },
+     {
+      "at": "P15",
+      "decision": "CLOSED",
+      "tone": "pass",
+      "title": "Close out",
+      "detail": "The reserved money is taken once: $32.04 plus a $3.00 tip.",
+      "checks": [
+       "Captured $35.04, one time",
+       "Includes $3.00 tip",
+       "Tracker closed"
+      ],
+      "ctx": {
+       "Payments": {
+        "type": "card",
+        "token": "tok_sample_7095",
+        "status": "captured",
+        "captured": 35.04,
+        "tip": 3
+       },
+       "status": "delivered",
+       "tracker": "done"
+      },
+      "by": [
+       {
+        "w": "pay",
+        "person": false,
+        "t": "19:44:40"
+       }
+      ],
+      "rule": "CLOSE v2"
+     },
+     {
+      "at": "P16",
+      "decision": "CREDIT",
+      "tone": "flag",
+      "title": "After-care",
+      "detail": "Robin reported the missing garlic bread 11 minutes later, well inside the 16 hour window. The shift lead issued a credit coupon. The card is not charged again.",
+      "checks": [
+       "Within the 16 hour window",
+       "Missing side confirmed",
+       "Credit $6.49 issued"
+      ],
+      "ctx": {
+       "aftercare": {
+        "reported": "garlic bread missing; late",
+        "reportedAt": "19:55:00",
+        "remedy": "credit",
+        "value": 6.49,
+        "decidedBy": "Shift lead (sample)"
+       }
+      },
+      "by": [
+       {
+        "w": "app",
+        "person": false,
+        "t": "19:55:00"
+       },
+       {
+        "w": "store",
+        "person": true,
+        "t": "19:58:00"
+       }
+      ],
+      "rule": "CARE v1"
+     }
+    ]
+   }
+  ],
+  "enrich": {
+   "at": "P04",
+   "title": "Reading the delivery note",
+   "phases": [
+    "copying the typed fields",
+    "reading the note",
+    "facts listed, unverified"
+   ],
+   "structuredTitle": "Typed fields, copied as they are",
+   "structured": [
+    [
+     "name",
+     "Alex Sample"
+    ],
+    [
+     "phone",
+     "(555) 010-0142"
+    ],
+    [
+     "address",
+     "18 Sample Lane, Fairbrook"
+    ]
+   ],
+   "narrativeTitle": "The note the customer typed",
+   "narrative": [
+    {
+     "t": "Gate code 4412. ",
+     "fact": "Gate code 4412",
+     "field": "gateCode",
+     "ref": "S1"
+    },
+    {
+     "t": "Use the side door with the blue mat. ",
+     "fact": "side door with the blue mat",
+     "field": "door",
+     "ref": "S2"
+    },
+    {
+     "t": "Please don’t ring, the baby is asleep. ",
+     "fact": "Please don’t ring",
+     "field": "doNotRing",
+     "ref": "S3"
+    },
+    {
+     "t": "Text when you’re outside.",
+     "fact": "Text when you’re outside",
+     "field": "contact",
+     "ref": "S4"
+    }
+   ],
+   "factsTitle": "Model’s reading (unverified)",
+   "note": "This is a model’s reading, not a checked fact. It stays unverified until the driver confirms it at the door."
+  },
+  "layers": {
+   "flowTab": "The order flow",
+   "tab": "Layered architecture",
+   "intro": "The same system as five layers, from what the customer touches down to what is kept afterwards. Each part is tagged with how much is known about it. Synthetic design for a made-up chain.",
+   "planeWord": "Layer",
+   "footer": "PUBLIC = described in public sources (see the Specs page, with confidence A–C). COMMON = usual practice. ASSUMED = invented for Corner Slice. OPEN = nobody has decided yet.",
+   "tags": {
+    "PUBLIC": {
+     "color": "var(--w-pay)",
+     "ink": "var(--w-pay-ink)"
+    },
+    "COMMON": {
+     "color": "var(--node-rule)",
+     "ink": "var(--w-store-ink)"
+    },
+    "ASSUMED": {
+     "color": "var(--node-policy)",
+     "ink": "var(--kind-kitchen-ink)"
+    },
+    "OPEN": {
+     "color": "var(--node-ai)",
+     "ink": "var(--node-ai-ink)"
+    }
+   },
+   "planes": [
+    {
+     "title": "Customer channels",
+     "blurb": "Where an order starts and where the customer watches it.",
+     "parts": [
+      {
+       "name": "App",
+       "tag": "COMMON",
+       "note": "Orders, payment and the delivery note."
+      },
+      {
+       "name": "Web",
+       "tag": "COMMON",
+       "note": "The same checkout in a browser."
+      },
+      {
+       "name": "Phone",
+       "tag": "ASSUMED",
+       "note": "Staff would type a phone order into the Store system, marked as set by a person. No sample order uses it."
+      },
+      {
+       "name": "Tracker",
+       "tag": "PUBLIC",
+       "note": "[B] Domino’s public tracker shows placed, make, deliver or pick up, and “mmm!”. Corner Slice’s own stages are assumed."
+      }
+     ]
+    },
+    {
+     "title": "Order and payment",
+     "blurb": "Checks before any food is made.",
+     "parts": [
+      {
+       "name": "Menu and pricing",
+       "tag": "PUBLIC",
+       "note": "[B] Load the store menu, validate, price, then place."
+      },
+      {
+       "name": "Payment provider",
+       "tag": "PUBLIC",
+       "note": "[C] Authorising and capturing are separate. Address and security-code checks are a first filter."
+      },
+      {
+       "name": "Risk rules",
+       "tag": "ASSUMED",
+       "note": "Thresholds are invented. [C] Public advice: phone large or unusual orders and limit repeat attempts."
+      }
+     ]
+    },
+    {
+     "title": "Kitchen",
+     "blurb": "Making, baking and keeping the food hot.",
+     "parts": [
+      {
+       "name": "Kitchen screen",
+       "tag": "PUBLIC",
+       "note": "[C] The order appears at the dough station as soon as it enters the store system."
+      },
+      {
+       "name": "Make line",
+       "tag": "COMMON",
+       "note": "Stretch, sauce, cheese, top. [B] One 2013 account: dough made in the morning and chilled."
+      },
+      {
+       "name": "Oven timer",
+       "tag": "PUBLIC",
+       "note": "[B] A timer started at the oven moves the tracker. [C] About 450–520 °F for 4–8 minutes."
+      },
+      {
+       "name": "Label printer and hot rack",
+       "tag": "PUBLIC",
+       "note": "[B] Label: order number, box count, name. [A] Hot holding at 135 °F or above unless time is the control."
+      }
+     ]
+    },
+    {
+     "title": "Dispatch and road",
+     "blurb": "Getting it to the door.",
+     "parts": [
+      {
+       "name": "Driver assignment",
+       "tag": "PUBLIC",
+       "note": "[C] Assign so the driver arrives as the food is ready; share a trip only within a delay limit."
+      },
+      {
+       "name": "Driver app",
+       "tag": "COMMON",
+       "note": "Leaving, arriving, hand-off and cash."
+      },
+      {
+       "name": "GPS",
+       "tag": "OPEN",
+       "note": "[B] Public trackers offer live driver location. Not decided: how long Corner Slice keeps location data, and who may see it."
+      },
+      {
+       "name": "Hot bags",
+       "tag": "COMMON",
+       "note": "Insulated bags on the road."
+      }
+     ]
+    },
+    {
+     "title": "Records and follow-up",
+     "blurb": "What is kept, and what happens after.",
+     "parts": [
+      {
+       "name": "Order ledger",
+       "tag": "ASSUMED",
+       "note": "Append-only entries with writer, time and rule version. Invented for Corner Slice."
+      },
+      {
+       "name": "Customer messages",
+       "tag": "OPEN",
+       "note": "Not decided: what the customer is told, and when, if an order is held after closing time."
+      },
+      {
+       "name": "Credits",
+       "tag": "PUBLIC",
+       "note": "[C] Domino’s delivery insurance: report within 16 hours; free pizza or coupon at the company’s discretion."
+      },
+      {
+       "name": "Reporting",
+       "tag": "OPEN",
+       "note": "Not decided: who owns a held order after closing time, and which report tells them."
+      }
+     ]
+    }
+   ]
+  },
+  "writers": {
+   "app": {
+    "name": "Customer app",
+    "color": "var(--node-rule)"
+   },
+   "store": {
+    "name": "Store system",
+    "color": "var(--node-policy)"
+   },
+   "pay": {
+    "name": "Payment service",
+    "color": "var(--node-ai)"
+   },
+   "driver": {
+    "name": "Driver app",
+    "color": "var(--node-ext)"
+   }
+  }
+ }
+};
+
+/* =====================================================================
+   ENGINE
+   ===================================================================== */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ICONS = {
+  flow: '<rect x="3" y="3" width="6" height="6"/><rect x="15" y="15" width="6" height="6"/><path d="M9 6h7a2 2 0 0 1 2 2v7"/>',
+  database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+  book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  left: '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>', right: '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>',
+  arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>', check: '<path d="M20 6 9 17l-5-5"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  pause: '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>', play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  replay: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  back: '<polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/>', fwd: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/>',
+};
+const icon = (n, cls = '') => `<svg class="ed-icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+const tip = (html, text, title = '', u = true) =>
+  `<button type="button" class="ed-tip${u ? ' ed-tip-u' : ''}" aria-describedby="ed-tooltip" data-tip="${esc(text)}" data-tip-title="${esc(title)}">${html}</button>`;
+const dash = '<span class="dash" aria-hidden="true">–</span>';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const T = CONFIG.terms, L = CONFIG.live, W = L.writers, EV = L.events;
+const inkOf = c => c.replace(/\)$/, '-ink)');
+const DELIVERED = new Set(CONFIG.buckets.delivered.map(([s]) => s));
+const HELD = new Set(CONFIG.buckets.held.map(([s]) => s));
+const bucketOf = s => (DELIVERED.has(s) ? 'delivered' : HELD.has(s) ? 'held' : null);
+const statusDef = s => L.statusDefs[s] ?? [...CONFIG.buckets.held, ...CONFIG.buckets.delivered].find(([k]) => k === s)?.[1] ?? '';
+const stamp = i => new Date(Date.parse(L.clock.base) + (L.clock.offsets[i] ?? 0) * 1000).toISOString().slice(0, 19).replace('T', ' ');
+const hms = i => stamp(i).slice(11);
+
+// State is a fold over the event list, so status and story always agree.
+function apply(rows, ev, i) {
+  const r = rows.find(x => x.id === ev.id);
+  const row = { id: ev.id, type: ev.type, status: ev.status, ver: ev.ver ?? r?.ver ?? 1, value: ev.value ?? r?.value ?? '',
+    rule: ev.rule ?? r?.rule ?? '', edit: ev.edit ?? r?.edit ?? false, conflicts: ev.conflict ?? r?.conflicts ?? 0,
+    w: ev.w, event: ev.event, note: ev.note, seq: (r?.seq ?? 0) + 1, at: i, fresh: i + 1, landed: r?.landed ?? i };
+  return r ? rows.map(x => (x.id === ev.id ? row : x)) : [...rows, row];
+}
+const rowsAt = n => EV.slice(0, n).reduce(apply, []);
+
+function checks(rows, final) {
+  const used = [...new Set(EV.map(e => e.status))];
+  const both = [...DELIVERED].filter(s => HELD.has(s));
+  const noBucket = used.filter(s => !bucketOf(s)), noDef = used.filter(s => !statusDef(s) || !CONFIG.statusLabels[s]);
+  const badEv = EV.filter(e => !W[e.w] || !L.eventDefs[e.event]).map(e => `${e.id}:${e.event}`);
+  const delivered = rows.filter(r => bucketOf(r.status) === 'delivered').length, held = rows.filter(r => bucketOf(r.status) === 'held').length;
+  const ids = new Set(rows.map(r => r.id));
+  const missing = L.manifest.filter(t => !ids.has(t)), extra = [...ids].filter(t => !L.manifest.includes(t));
+  return [
+    { name: 'Every status has exactly one bucket', ok: noBucket.length === 0 && both.length === 0, detail: [...noBucket, ...both].join(', ') || `${used.length} statuses used` },
+    { name: 'Every status has a label and a definition', ok: noDef.length === 0, detail: noDef.join(', ') || 'all defined' },
+    { name: 'Every event has a known writer and a definition', ok: badEv.length === 0, detail: badEv.join(', ') || `${EV.length} events` },
+    { name: 'Every column has a definition', ok: L.columns.every(c => c[1]), detail: `${L.columns.length} columns` },
+    { name: 'Received = Delivered + Held', ok: rows.length === delivered + held, detail: `${rows.length} = ${delivered} + ${held}` },
+    { name: `Ledger matches the ${T.manifest}`, ok: final ? missing.length + extra.length === 0 : null, detail: final ? `missing ${missing.length}, extra ${extra.length}` : 'checked at the end of the replay' },
+  ];
+}
+window.__dashboardChecks = () => checks(rowsAt(EV.length), true).concat(CONFIG.flow ? FlowChart.checks(CONFIG.flow) : []);
+
+/* ---------- sidebar ---------- */
+let collapsed = false;
+function renderSidebar(route) {
+  const S = CONFIG.sidebar;
+  $('#sidebar').className = 'ed-sidebar' + (collapsed ? ' ed-sidebar-collapsed' : '');
+  $('#sidebar').innerHTML = `
+    <div class="sb-head"><div class="ed-sidebar-reveal sb-brand"><div class="ed-display">${esc(S.brand[0])}</div><div class="ed-display">${esc(S.brand[1])}</div></div>
+      <button type="button" class="sb-collapse" id="collapse" aria-expanded="${!collapsed}" aria-label="${collapsed ? 'Expand' : 'Collapse'} sidebar">${icon(collapsed ? 'right' : 'left')}</button></div>
+    <nav class="sb-nav"><section><div class="ed-sidebar-reveal sb-section-label"><div class="ed-label">${esc(S.section)}</div><div class="rule"></div></div>
+      <div class="sb-links">${S.nav.filter(n => n.route !== 'flow' || CONFIG.flow).map(n => `<a class="ed-sidebar-link${n.route === route ? ' ed-sidebar-link-active' : ''}" href="#/${n.route}" title="${esc(n.label)}"${n.route === route ? ' aria-current="page"' : ''}>${icon(n.icon)}<span class="ed-sidebar-reveal">${esc(n.label)}</span></a>`).join('')}</div></section></nav>
+    <div class="ed-sidebar-reveal-block sb-foot"><a class="ed-chip" style="width:100%" href="#/specs">${esc(S.footChip)}</a><p class="t-soft">${esc(S.footNote)}</p></div>`;
+  $('#collapse').onclick = () => { collapsed = !collapsed; renderSidebar(route); };
+}
+
+/* ---------- page ---------- */
+const section = (g, body) => `<section class="ed-card g"${g.id ? ` id="${g.id}"` : ''}><div class="ed-label">${esc(g.eyebrow)}</div><h2 class="ed-display">${esc(g.title)}</h2>${g.lead ? `<p class="glead t-85">${esc(g.lead)}</p>` : ''}<div class="gbody">${body}</div></section>`;
+function renderPage() {
+  const H = CONFIG.header, M = CONFIG.map, G = CONFIG.guarantees;
+  const nStatuses = DELIVERED.size + HELD.size;
+  $('#view-ledger').innerHTML = `
+  <header class="ed-page-header ed-rise"><div style="min-width:0"><div class="ed-label">${esc(H.eyebrow)}</div>
+    <h1 class="ed-display title">${esc(H.title)} <em>${esc(H.italic)}</em></h1></div>
+    <div class="actions">${H.actions.map(a => `<a class="${a.solid ? 'ed-button' : 'ed-button-ghost'}" href="${a.href}">${esc(a.label)}${a.arrow ? icon('arrow') : ''}</a>`).join('')}</div></header>
+  <div class="page">
+    <p class="lead t-85">${esc(CONFIG.lead)}</p>
+    <section class="ed-card" style="padding:1.25rem">
+      <div class="map">
+        <div><div class="ed-label" style="margin-bottom:.5rem">${esc(M.writersLabel)}</div>${M.systems.map(s => `<div class="sys"><b>${esc(s.name)}</b><div class="sub">${esc(s.sub)}</div><div class="api">${esc(s.api)}</div></div>`).join('')}</div>
+        <div class="map-arrow">${icon('arrow')}</div>
+        <div class="ed-block block"><div class="ed-display">${esc(M.recordTitle)}</div><hr><ul>${M.promises.map(p => `<li>${icon('check')}${esc(p)}</li>`).join('')}</ul><div class="foot">${esc(M.blockFoot)}</div></div>
+        <div class="map-arrow">${icon('arrow')}</div>
+        <div><div class="ed-label" style="margin-bottom:.5rem">${esc(M.claimsLabel)}</div><div id="claims">${M.claims.map((c, i) => `<button type="button" class="claim" data-i="${i}" aria-pressed="${i === 0}"><b>${esc(c.title)}</b><span>${esc(c.line)}</span></button>`).join('')}</div></div>
+      </div>
+      <div class="how" id="how" aria-live="polite"></div>
+      <div class="goal">${esc(M.goal)}</div>
+    </section>
+
+    <section class="ed-card" id="live" style="overflow:hidden">
+      <div class="live-head"><div><div class="ed-label">${esc(L.eyebrow)}</div><h2 class="ed-display">${esc(L.title)}</h2><p class="t-85">${esc(L.lead)}</p></div>
+        <div class="controls">
+          <button type="button" class="ed-button-ghost" id="play"></button>
+          <button type="button" class="ed-button-ghost" id="back" aria-label="Step back">${icon('back')}</button>
+          <button type="button" class="ed-button-ghost" id="fwd" aria-label="Step forward">${icon('fwd')}</button>
+          <button type="button" class="ed-button-ghost" id="replay">${icon('replay')} Replay</button>
+          <label class="scrub">Event <input type="range" id="scrub" min="0" max="${EV.length}" value="0"></label></div></div>
+      <div class="legend"><span class="ed-label">${esc(L.legendLabel)}</span>${Object.entries(W).map(([k, w]) =>
+        `<span class="wchip" data-w="${k}" style="--w:${w.color}"><span class="ed-dot" style="background:${w.color}"></span>${tip(esc(w.name), L.writerDefs[k], w.name, false)}</span>`).join('')}</div>
+      <div class="sheet"><table class="ledger"><thead><tr>${L.columns.map(([h, d]) => `<th scope="col">${tip(esc(h), d, h)}</th>`).join('')}</tr></thead><tbody id="tbody"></tbody><tfoot id="tfoot"></tfoot></table></div>
+      <div class="feed"><div class="ed-label">${esc(L.feedLabel)}</div><ol id="feed"></ol></div>
+    </section>
+
+    ${section(G.g1, `<div class="cells c5">${G.g1.steps.map(([n, t, s]) => `<div class="ed-cell cell"><div class="ed-display n">${esc(n)}</div><div class="t">${esc(t)}</div><div class="s">${esc(s)}</div></div>`).join('')}</div><p class="note t-85">${esc(G.g1.note)}</p>`)}
+
+    ${section({ ...G.g2, lead: G.g2.lead.replace('{n}', nStatuses) }, `<div class="toggle" id="bucket-toggle">${['held', 'delivered'].map(b => `<button type="button" class="seg" data-b="${b}" aria-pressed="${b === 'held'}">${b === 'held' ? `${esc(T.heldLabel)} (${HELD.size})` : `Delivered (${DELIVERED.size})`}</button>`).join('')}</div><div class="cells c3" id="bucket-cells"></div><p class="flowline">${esc(G.g2.flow)}</p>`)}
+
+    ${section(G.g3, `<div class="cells c4">${CONFIG.layers.map(l => `<div class="ed-cell cell"><div class="ed-display n">${esc(l.n)}</div><div class="t">${esc(l.name)}</div><div class="d t-85">${esc(l.what)}</div><div class="s">${esc(l.src)}</div><div class="s" style="color:${l.ok ? 'var(--primary)' : 'var(--node-ext-ink)'}">${esc(l.state)}</div></div>`).join('')}</div><p class="note t-85">${esc(G.g3.note)}</p>`)}
+
+    ${section(G.g4, `<div class="walk"><div><div class="toggle" id="steps">${CONFIG.steps.map((s, i) => `<button type="button" class="seg" data-i="${i}" aria-label="Step ${i + 1}: ${esc(s.t)}">${i + 1}</button>`).join('')}</div>
+      <div class="stitle" id="step-t"></div><p class="sdesc t-85" id="step-d"></p>
+      <div class="actions" style="margin-top:.75rem"><button type="button" class="ed-button-ghost" id="step-back">Back</button><button type="button" class="ed-button" id="step-next">Next</button></div></div>
+      <div class="state" aria-live="polite"><div class="ed-label" style="margin-bottom:.5rem">${esc(G.g4.stateLabel)}</div><div id="step-f"></div></div></div>`)}
+
+    ${section(G.g5, `<div class="cells c6" id="g5-cells"></div><div class="lose"><button type="button" class="ed-button-ghost" id="lose" aria-pressed="false"></button><span class="m" id="lose-m"></span></div><p class="note t-85">${esc(G.g5.note)}</p>`)}
+
+    ${section(G.exec, `<div class="sheet"><table class="exec"><thead><tr>${[L.columns[0][0], 'Story', 'Proves', 'Bucket'].map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${CONFIG.examples.map(t =>
+      `<tr><td><div class="rec">${esc(t.id)}</div><div class="sub10">${esc(t.type)}</div></td><td>${esc(t.story)}</td><td class="t-85">${esc(t.proves)}</td><td class="ed-mono" style="text-transform:uppercase">${esc(t.bucket)}</td></tr>`).join('')}</tbody></table></div>`)}
+
+    ${section(G.open, `<div class="cells c2">${CONFIG.openItems.map(([t, d, tag]) => `<div class="ed-cell cell"><div class="item-head"><b>${esc(t)}</b><span class="item-tag">${esc(tag)}</span></div><div class="d t-85">${esc(d)}</div></div>`).join('')}</div>`)}
+
+    <p class="sources">${esc(CONFIG.sources)}</p>
+  </div>`;
+  wirePage();
+}
+
+/* ---------- interactions ---------- */
+let step = 0, playing = false, timer = null, walk = 0, lost = false, bucketView = 'held';
+function showClaim(i) {
+  const c = CONFIG.map.claims[i];
+  document.querySelectorAll('.claim').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === i)));
+  $('#how').innerHTML = `<b>${esc(c.title)}: how the ledger does it</b><p>${esc(c.how)}</p><div class="tables"><span class="ed-label">Tables</span>${c.tables.map(t => `<span class="ed-tag">${esc(t)}</span>`).join('')}</div>`;
+}
+function renderBuckets() {
+  document.querySelectorAll('#bucket-toggle .seg').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.b === bucketView)));
+  $('#bucket-cells').innerHTML = CONFIG.buckets[bucketView].map(([s, d]) => `<div class="ed-cell cell"><div class="code">${esc(s)}</div><div class="d t-85">${esc(d)}</div></div>`).join('');
+}
+function renderWalk() {
+  const s = CONFIG.steps[walk];
+  document.querySelectorAll('#steps .seg').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === walk)));
+  $('#step-t').textContent = s.t; $('#step-d').textContent = s.d;
+  $('#step-back').disabled = walk === 0; $('#step-next').disabled = walk === CONFIG.steps.length - 1;
+  $('#step-f').innerHTML = s.f.map(([k, v, tag]) => `<div class="row"><span class="k">${esc(k)}</span><span class="v">${tag === 'locked' || tag === 'protected' ? icon('lock') : ''}${esc(v)}${tag ? `<span class="tag">${esc(tag)}</span>` : ''}</span></div>`).join('') +
+    (walk === CONFIG.steps.length - 1 ? `<div class="alert">${icon('alert')} ${esc(CONFIG.guarantees.g4.conflict)}</div>` : '');
+}
+function renderG5() {
+  const G = CONFIG.guarantees.g5, kept = CONFIG.examples.filter(t => !(lost && t.id === G.loseRecord));
+  const expected = G.manifest.length, inLedger = kept.length;
+  const delivered = kept.filter(t => t.bucket === 'delivered').length, held = kept.filter(t => t.bucket === 'held').length;
+  const unaccounted = expected - (delivered + held);
+  $('#g5-cells').innerHTML = [[`Expected (${T.manifest})`, expected], ['In the ledger', inLedger], ['Delivered', delivered], ['Held', held], ['Unaccounted', unaccounted]].map(([k, v]) =>
+    `<div class="ed-cell cell${k === 'Unaccounted' && v ? ' warn' : ''}"><div class="ed-label">${k}</div><div class="ed-display big num">${v}</div></div>`).join('') +
+    `<div class="ed-cell cell"><div class="ed-label">Day is</div><div class="ed-display balanced${unaccounted ? ' no' : ''}">${unaccounted ? 'Not balanced' : 'Balanced'}</div></div>`;
+  $('#lose').textContent = lost ? `Restore the ${T.record}` : T.loseLabel;
+  $('#lose').setAttribute('aria-pressed', String(lost));
+  $('#lose-m').textContent = lost ? `Manifest says ${expected}, ledger has ${inLedger}: unaccounted = ${expected} − (${delivered} + ${held}) = ${unaccounted}`
+    : `${expected} expected = ${delivered} delivered + ${held} held, unaccounted ${unaccounted}`;
+}
+function cells(t, fresh) {
+  const w = W[t.w], b = bucketOf(t.status), pop = h => (fresh ? `<span class="ed-pop">${h}</span>` : h);
+  const alertS = L.alertStatuses.includes(t.status);
+  return [
+    tip(`<div class="rec">${esc(t.id)}</div><div class="sub10">${esc(t.type)}</div>`, L.stories[t.id] ?? '', `What this ${T.record} shows`, false),
+    pop(tip(`<span class="status" style="--border-c:${alertS ? 'var(--node-ai)' : 'var(--grid)'}">${esc(t.status)}</span>`, statusDef(t.status), CONFIG.statusLabels[t.status] ?? t.status, false)) + `<div class="sub10" style="margin-top:.25rem">${esc(CONFIG.statusLabels[t.status] ?? '')}</div>`,
+    b ? `<span class="bucket" style="color:${b === 'delivered' ? 'var(--primary)' : 'var(--ink-soft)'}"><span class="ed-dot" style="background:${b === 'delivered' ? 'var(--success)' : 'var(--warning)'}"></span>${b === 'delivered' ? 'Delivered' : 'Held'}</span>` : '<span class="badge fail">Unmapped</span>',
+    `<span class="m12">${fresh && t.ver > 1 ? `<span class="ed-pop">${T.verPrefix ?? 'v'}${t.ver}</span>` : `${T.verPrefix ?? 'v'}${t.ver}`}</span>`,
+    t.value ? `<span class="m12">${pop(t.edit ? tip(`${icon('lock')} ${esc(t.value)}`, T.lockedNote.replace('{value}', t.value), 'Locked by a person', false) : esc(t.value))}</span>` : dash,
+    t.rule ? `<span class="rule">${esc(t.rule)}</span>` : dash,
+    (t.edit ? tip('<span class="flagchip">edit</span>', T.editNote, 'Human edit', false) + ' ' : '') +
+      (t.conflicts ? tip(`<span class="flagchip conflict">${icon('alert')}conflict</span>`, T.conflictNote, 'Conflict', false) : '') || dash,
+    `<span class="m12 num">${t.seq}</span>`,
+    pop(tip(`<span class="writer" style="--w:${w.color};--wi:${inkOf(w.color)}"><span class="ed-dot" style="background:${w.color}"></span>${esc(w.name)}</span>`, L.writerDefs[t.w], w.name, false)),
+    `<div class="ed-mono num" style="font-size:11px">${pop(hms(t.at))}</div><div class="sub10" style="font-size:9px">landed ${hms(t.landed)}</div>`,
+    `<div class="what"><div class="code">${tip(esc(t.event), L.eventDefs[t.event] ?? '', t.event)}</div>${esc(t.note)}</div>`,
+  ];
+}
+function renderLive() {
+  const rows = rowsAt(step), final = step >= EV.length, cur = step ? EV[step - 1] : null;
+  $('#tbody').innerHTML = rows.length ? rows.map(t => {
+    const fresh = t.fresh === step;
+    return `<tr class="${fresh ? (t.seq === 1 ? 'ed-row-new' : 'ed-row-upd') : ''}" style="--flash:${W[t.w].color}">${cells(t, fresh).map(c => `<td>${c}</td>`).join('')}</tr>`;
+  }).join('') : `<tr><td colspan="${L.columns.length}" class="ed-mono t-soft" style="text-align:center;padding:2.5rem">Waiting for the first ${esc(T.record)}…</td></tr>`;
+  const cs = checks(rows, final), delivered = rows.filter(r => bucketOf(r.status) === 'delivered').length, held = rows.filter(r => bucketOf(r.status) === 'held').length;
+  const man = cs[cs.length - 1], unacc = final ? L.manifest.filter(t => !rows.some(r => r.id === t)).length : null;
+  $('#tfoot').innerHTML = `<tr><td colspan="${L.columns.length}"><div class="tally"><span>Received <b>${rows.length}</b></span><span>= Delivered <b>${delivered}</b></span><span>+ Held <b>${held}</b></span>
+    ${tip(`<span class="badge ${man.ok === null ? 'pending' : man.ok ? '' : 'fail'}">Unaccounted ${unacc ?? '…'}</span>`, man.ok === null ? `Compared with the ${T.manifest} when the replay reaches the end of the day.` : `Compared with the ${T.manifest} (${L.manifest.length} ${T.records}): ${man.detail}.`, 'Daily check', false)}
+    <span class="clock">${step ? `Clock ${stamp(step - 1)}Z · ` : ''}Event ${step} of ${EV.length}</span></div></td></tr>`;
+  $('#feed').innerHTML = EV.slice(Math.max(0, step - 4), step).reverse().map((e, i) => { const w = W[e.w];
+    return `<li class="${i === 0 ? 'ed-feed newest' : ''}"><span>#${step - i}</span><span class="num">${stamp(step - i - 1)}Z</span><span class="ed-dot" style="background:${w.color}"></span><span style="color:${inkOf(w.color)}">${esc(w.name)}</span><span class="recid">${esc(e.id)}</span><span>${esc(e.event)}</span><span>→ ${esc(e.status)}</span></li>`; }).join('') || '<li>No events yet</li>';
+  document.querySelectorAll('.wchip').forEach(c => c.classList.toggle('active', !!cur && c.dataset.w === cur.w));
+  $('#play').innerHTML = playing ? `${icon('pause')} Pause` : `${icon('play')} Play`; $('#play').disabled = final && !playing;
+  $('#scrub').value = step;
+  $('#announce').textContent = cur && !$('#view-ledger').hidden ? `${W[cur.w].name}: ${cur.id} ${CONFIG.statusLabels[cur.status] ?? cur.status}. ${cur.note}` : '';
+  if (tipFor && !document.contains(tipFor)) hideTip();
+}
+function setPlaying(on) {
+  playing = on && step < EV.length; clearInterval(timer);
+  if (playing) timer = setInterval(() => { step++; if (step >= EV.length) { playing = false; clearInterval(timer); } renderLive(); }, L.interval);
+  renderLive();
+}
+function wirePage() {
+  showClaim(0); renderBuckets(); renderWalk(); renderG5();
+  $('#claims').onclick = e => { const b = e.target.closest('.claim'); if (b) showClaim(+b.dataset.i); };
+  $('#bucket-toggle').onclick = e => { const b = e.target.closest('.seg'); if (b) { bucketView = b.dataset.b; renderBuckets(); } };
+  $('#steps').onclick = e => { const b = e.target.closest('.seg'); if (b) { walk = +b.dataset.i; renderWalk(); } };
+  $('#step-back').onclick = () => { walk = Math.max(0, walk - 1); renderWalk(); };
+  $('#step-next').onclick = () => { walk = Math.min(CONFIG.steps.length - 1, walk + 1); renderWalk(); };
+  $('#lose').onclick = () => { lost = !lost; renderG5(); };
+  $('#play').onclick = () => setPlaying(!playing);
+  $('#back').onclick = () => { step = Math.max(0, step - 1); setPlaying(false); };
+  $('#fwd').onclick = () => { step = Math.min(EV.length, step + 1); setPlaying(false); };
+  $('#replay').onclick = () => { step = 0; setPlaying(true); };
+  $('#scrub').oninput = e => { step = +e.target.value; setPlaying(false); };
+  $('.sheet').addEventListener('focusin', () => playing && setPlaying(false)); // rows re-render; do not move focus away
+  setPlaying(playing);
+}
+
+/* ---------- definitions: hover, keyboard focus, tap, Escape ---------- */
+const bubble = $('#ed-tooltip'); let tipFor = null, shownAt = 0;
+function showTip(el) {
+  if (!el.dataset.tip) return; if (tipFor !== el) shownAt = Date.now(); tipFor = el;
+  bubble.innerHTML = (el.dataset.tipTitle ? `<strong>${esc(el.dataset.tipTitle)}</strong>` : '') + esc(el.dataset.tip); bubble.hidden = false;
+  place(el);
+}
+function place(el) {
+  const r = el.getBoundingClientRect(), up = r.bottom + 150 > innerHeight;
+  if (r.bottom < 0 || r.top > innerHeight) return hideTip();
+  const x = Math.min(Math.max(r.left + r.width / 2, 150), innerWidth - 150);
+  bubble.style.left = `${x - 140}px`; bubble.style.top = up ? `${r.top - 8 - bubble.offsetHeight}px` : `${r.bottom + 8}px`;
+}
+function hideTip() { bubble.hidden = true; tipFor = null; }
+document.addEventListener('pointerover', e => { const t = e.target.closest('.ed-tip'); if (t && e.pointerType === 'mouse') showTip(t); });
+document.addEventListener('pointerout', e => { if (e.target.closest('.ed-tip') && e.pointerType === 'mouse' && document.activeElement !== tipFor) hideTip(); });
+document.addEventListener('focusin', e => { const t = e.target.closest('.ed-tip'); t ? showTip(t) : hideTip(); });
+// A tap fires focus then click, and focusing can scroll the term out from under the finger,
+// so the click of the same gesture never closes it. A second tap, a tap elsewhere or Escape does.
+document.addEventListener('click', e => { const t = e.target.closest('.ed-tip'); if (t) { tipFor === t && !bubble.hidden && e.pointerType !== 'mouse' && Date.now() - shownAt > 400 ? hideTip() : showTip(t); } else if (Date.now() - shownAt > 400) hideTip(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+// Follow the term when the page or the table scrolls (focusing a term can scroll it into view); close when it leaves the screen.
+addEventListener('scroll', () => { if (tipFor && !bubble.hidden) place(tipFor); }, { passive: true, capture: true });
+
+/* ---------- embedded notes + hash routing (works from a double-clicked file) ---------- */
+function md(src) {
+  const inline = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  const out = []; let list = null;
+  for (const line of src.trim().split('\n')) {
+    const li = line.match(/^\s*(?:-|\d+\.)\s+(.*)/);
+    if (li) { if (!list) { list = /^\s*\d/.test(line) ? 'ol' : 'ul'; out.push(`<${list}>`); } out.push(`<li>${inline(li[1])}</li>`); continue; }
+    if (list) { out.push(`</${list}>`); list = null; }
+    const h = line.match(/^(#{1,3})\s+(.*)/);
+    if (h) out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`); else if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  if (list) out.push(`</${list}>`);
+  return out.join('');
+}
+let flowChart = null;
+const HOME = CONFIG.sidebar.nav[0].route;
+function mountFlow() {
+  const F = CONFIG.flow;
+  $('#view-flow').innerHTML = `<header class="ed-page-header"><div style="min-width:0"><div class="ed-label">${esc(F.eyebrow)}</div><h1 class="ed-display title">${esc(F.title)} <em>${esc(F.italic)}</em></h1></div></header><div class="page"><div id="flow"></div></div>`;
+  flowChart = FlowChart.mount($('#flow'), F);
+}
+function route() {
+  const r = (location.hash.match(/^#\/(\w[\w-]*)/) || [])[1];
+  const page = r === 'specs' ? 'specs' : r === 'flow' && CONFIG.flow ? 'flow' : HOME;
+  renderSidebar(page);
+  $('#view-ledger').hidden = page !== HOME; $('#view-flow').hidden = page !== 'flow'; $('#view-specs').hidden = page !== 'specs';
+  if (page === 'flow' && !flowChart) mountFlow();
+  if (page !== 'flow') flowChart?.stop();
+  if (page === 'specs' && !$('#notes').innerHTML) $('#notes').innerHTML = md($('#doc-specs').textContent);
+  hideTip();
+}
+
+step = reduced || !L.autoplay ? EV.length : 0; playing = !reduced && L.autoplay;
+renderPage();
+addEventListener('hashchange', route); route();
+</script>
+</body>
+</html>

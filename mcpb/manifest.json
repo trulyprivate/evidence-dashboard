@@ -1,0 +1,91 @@
+{
+  "manifest_version": "0.3",
+  "name": "evidence-dashboard",
+  "display_name": "Evidence Dashboard",
+  "version": "1.3.1",
+  "description": "Build explainer and review dashboards where every number is traceable and every term is explained, packed into one offline HTML file.",
+  "long_description": "Gives Claude the evidence-dashboard workflow and house style, creates a new dashboard from an example template, edits it, packs it into a single offline HTML file and checks it. Files are only written inside the dashboards folder you choose. Works on Windows and macOS. The full browser check also needs Python 3.9 or later with Playwright; without it, static checks only.",
+  "author": {
+    "name": "Evidence Dashboard authors"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ],
+      "env": {
+        "DASHBOARD_HOME": "${user_config.dashboards_folder}",
+        "DASHBOARD_PYTHON": "${user_config.python}"
+      }
+    }
+  },
+  "user_config": {
+    "dashboards_folder": {
+      "type": "directory",
+      "title": "Dashboards folder",
+      "description": "New dashboards are created here. The extension reads and writes nowhere else.",
+      "required": true,
+      "default": "${DOCUMENTS}/Dashboards"
+    },
+    "python": {
+      "type": "file",
+      "title": "Python (optional)",
+      "required": false,
+      "description": "Only for the full browser check. Leave empty: the extension looks in the usual places, starting with its own environment. Set it only if your Python with Playwright lives elsewhere."
+    }
+  },
+  "tools": [
+    {
+      "name": "dashboard_guide",
+      "description": "Read the dashboard workflow and reference notes"
+    },
+    {
+      "name": "dashboard_new",
+      "description": "Create a new dashboard from the example template"
+    },
+    {
+      "name": "dashboard_read",
+      "description": "Read lines from a dashboard file"
+    },
+    {
+      "name": "dashboard_set_config",
+      "description": "Replace a dashboard's CONFIG content"
+    },
+    {
+      "name": "dashboard_replace",
+      "description": "Replace one exact piece of text in a dashboard file"
+    },
+    {
+      "name": "dashboard_pack",
+      "description": "Pack a dashboard into one offline HTML file"
+    },
+    {
+      "name": "dashboard_check",
+      "description": "Check a packed dashboard"
+    }
+  ],
+  "prompts": [
+    {
+      "name": "new_dashboard",
+      "description": "Start a new evidence dashboard",
+      "arguments": [
+        "about"
+      ],
+      "text": "Make an evidence dashboard about: ${arguments.about}. First call dashboard_guide and follow its workflow, starting with the brief."
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  },
+  "icon": "icon.png"
+}
