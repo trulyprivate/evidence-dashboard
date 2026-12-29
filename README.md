@@ -81,3 +81,7 @@ Raise `version` in `mcpb/manifest.json` when you share a new extension build. Th
 - The example template is a ledger: records, four writers, events, and two buckets (Held and Delivered). Other shapes need changes to the engine, not only to `CONFIG`.
 - Fonts are embedded under the SIL Open Font Licence; the licence texts are in `assets/fonts/`.
 - Anything embedded in a packed dashboard travels with it. Check for names, local paths and confidential terms before sharing one.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The embedded fonts (Inter, DM Serif Display, JetBrains Mono) are not covered by it: they stay under the SIL Open Font Licence, with the texts in `skill/evidence-dashboard/assets/fonts/`.
